@@ -1,0 +1,32 @@
+# AIMC
+
+Prototipo nativo para Windows x64 de minijuegos de coordinación visual. Rust, egui y wgpu. Código en desarrollo: todavía no se ha compilado ni validado.
+
+## Estado
+
+Inicio con tema oscuro, sensibilidad general editable, preferencias locales TOML, rachas, prompt personal y verificador independiente de versiones. No hay ejercicios jugables, historial real ni conexión a un proveedor de IA todavía.
+
+## Compilar en Windows
+
+Instalar Rust con rustup y Visual Studio Build Tools (desarrollo de escritorio con C++ y Windows SDK).
+
+```powershell
+cargo generate-lockfile
+cargo fmt --all
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+cargo build --workspace --release --locked --target x86_64-pc-windows-msvc
+```
+
+Conservar Cargo.lock después de validar. Los workflows de CI y empaquetado exigen ese archivo. La compilación prevista produce aimc.exe y aimc-updater.exe.
+
+## Actualizaciones
+
+El verificador consulta GitHub Releases por HTTPS a solicitud del usuario, compara versiones y abre las descargas en el navegador. No instala automáticamente. Las publicaciones son manuales tras validar los artefactos de Actions en Windows. No subir tokens, claves, configuración personal ni archivos de %APPDATA%.
+
+Para publicar, actualizar la versión del workspace y Cargo.lock, validar, crear una etiqueta vX.Y.Z coincidente, descargar y probar los artefactos de Actions, y publicar una Release con el ZIP y su SHA-256. La suma comprueba integridad, no sustituye la firma digital. Mantener los dos ejecutables juntos y los datos locales separados.
+
+## Limitaciones
+
+eframe es un envoltorio temporal de egui/wgpu. Pendientes: integración directa de winit/wgpu, fallback gráfico, logs, historial real, escenarios originales, ejercicios, IA, firma digital, instalación automática y rollback. No se distribuyen fuentes del sistema ni recursos de terceros sin autorización.
