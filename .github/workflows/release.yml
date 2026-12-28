@@ -1,0 +1,42 @@
+name: Windows release candidate
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate version tag
+        shell: pwsh
+        run: |
+          $version = (cargo metadata --no-deps --locked --format-version 1 | ConvertFrom-Json).packages | Where-Object name -eq 'aimc-app' | Select-Object -ExpandProperty version
+          if ($LASTEXITCODE -ne 0 -or $version -notmatch '^\d+\.\d+\.\d+$') { throw 'Versión no válida' }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") { throw 'La etiqueta no coincide con Cargo.toml' }
+          "AIMC_VERSION=$version" >> $env:GITHUB_ENV
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - run: cargo build --workspace --release --locked --target x86_64-pc-windows-msvc
+      - name: Package and checksum
+        shell: pwsh
+        run: |
+          $bin = 'target/x86_64-pc-windows-msvc/release'
+          New-Item -ItemType Directory -Force dist/package | Out-Null
+          Copy-Item "$bin/aimc.exe" dist/package/AIMC.exe
+          Copy-Item "$bin/aimc-updater.exe" dist/package/AIMC-Updater.exe
+          Set-Content -Path dist/package/version.txt -Value $env:AIMC_VERSION -Encoding ascii
+          $zip = "dist/AIMC-$env:AIMC_VERSION-windows-x64.zip"
+          Compress-Archive -Path dist/package/* -DestinationPath $zip
+          $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
+          Set-Content -Path "$zip.sha256" -Value "$hash  $(Split-Path -Leaf $zip)" -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AIMC-windows-x64
+          path: |
+            dist/*.zip
+            dist/*.sha256
+          if-no-files-found: error
