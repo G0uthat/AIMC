@@ -1,0 +1,14 @@
+[package]
+name = "aimc-app"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+aimc-core = { path = "../core" }
+aimc-platform = { path = "../platform" }
+aimc-render = { path = "../render" }
+eframe.workspace = true
+
+[[bin]]
+name = "aimc"
+path = "src/main.rs"

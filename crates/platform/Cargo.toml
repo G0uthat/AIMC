@@ -1,0 +1,11 @@
+[package]
+name = "aimc-platform"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+aimc-core = { path = "../core" }
+serde.workspace = true
+toml.workspace = true
+thiserror.workspace = true
+tempfile.workspace = true
