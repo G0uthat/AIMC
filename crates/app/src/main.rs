@@ -60,10 +60,32 @@ fn launch_updater() -> std::io::Result<()> {
     Ok(())
 }
 
+fn diagnostics() -> std::io::Result<()> {
+    let mut log = StartupLog::open_default()?;
+    log.record("Comprobación de diagnóstico sin ventana")?;
+    println!("AIMC {}", env!("CARGO_PKG_VERSION"));
+    println!("Arquitectura: {}", std::env::consts::ARCH);
+    println!("Registro: {}", log.path().display());
+    println!("Escritura del registro: correcta");
+    println!("GPU: no comprobada en este modo");
+    Ok(())
+}
+
 fn main() -> eframe::Result<()> {
-    if std::env::args().nth(1).as_deref() == Some("--version") {
-        println!("{}", env!("CARGO_PKG_VERSION"));
-        return Ok(());
+    let argument = std::env::args_os().nth(1);
+    match argument.as_deref().and_then(std::ffi::OsStr::to_str) {
+        Some("--version") => {
+            println!("{}", env!("CARGO_PKG_VERSION"));
+            return Ok(());
+        }
+        Some("--diagnostics") => {
+            if let Err(error) = diagnostics() {
+                eprintln!("Error de diagnóstico: {error}");
+                std::process::exit(1);
+            }
+            return Ok(());
+        }
+        _ => {}
     }
     let mut log = match StartupLog::open_default() {
         Ok(log) => Some(log),

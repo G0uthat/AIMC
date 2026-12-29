@@ -1,6 +1,6 @@
 # AIMC
 
-Prototipo nativo para Windows x64 de minijuegos de coordinación visual. Rust, egui y wgpu. Código en desarrollo: todavía no se ha compilado ni validado.
+Prototipo nativo para Windows x64 de minijuegos de coordinación visual. Rust, egui y wgpu. Código en desarrollo. Windows CI #2 confirmó compilación release, Clippy, pruebas unitarias y comprobación de versión. La ventana y el rendimiento en hardware real siguen sin validar.
 
 ## Estado
 
@@ -19,7 +19,7 @@ cargo test --workspace --locked
 cargo build --workspace --release --locked --target x86_64-pc-windows-msvc
 ```
 
-Conservar Cargo.lock después de validar. CI genera el lockfile si falta y guarda Cargo.lock y los fuentes formateados como artefacto temporal aimc-bootstrap; el workflow de empaquetado exige el lockfile confirmado en Git. La compilación prevista produce aimc.exe y aimc-updater.exe.
+Conservar Cargo.lock después de validar. CI genera el lockfile si falta y guarda Cargo.lock y los fuentes formateados como artefacto aimc-bootstrap. Solo tras un CI exitoso de un push a main, un trabajo separado intenta confirmar estos archivos en Git, sin forzar el push. El empaquetado exige el lockfile confirmado en Git. Si el trabajo de persistencia falla, descargar el artefacto y confirmar los archivos manualmente. La compilación prevista produce aimc.exe y aimc-updater.exe.
 
 ## Actualizaciones
 
@@ -34,3 +34,5 @@ eframe es un envoltorio temporal de egui/wgpu. Pendientes: integración directa 
 ## Diagnóstico de inicio
 
 La aplicación intenta registrar el arranque, cierre y errores de ventana en `%APPDATA%/AIMC/logs/startup.log`, con alternativa en la carpeta temporal si no se puede escribir en APPDATA. El error también se muestra en la consola. No se escriben los prompts ni preferencias en este registro. La recuperación gráfica automática y un diálogo de error independiente siguen pendientes de implementación y validación.
+
+Para verificar la escritura de registros sin abrir una ventana gráfica, ejecutar `aimc.exe --diagnostics` desde PowerShell. Este modo no verifica la GPU y no usa la red.
