@@ -1,10 +1,9 @@
 use crate::theme;
+use aimc_core::GalleryQuality as Quality;
 use egui::{Color32, ColorImage, TextureHandle, TextureOptions, Ui};
 
 mod art;
 
-const WIDTH: usize = 480;
-const HEIGHT: usize = 300;
 type Point = [f32; 3];
 
 #[derive(Clone, Copy)]
@@ -37,17 +36,20 @@ impl Exhibit {
 pub struct Gallery {
     exhibit: Exhibit,
     angle: u8,
+    quality: Quality,
     texture: Option<TextureHandle>,
     triangle_count: usize,
 }
 
 impl Gallery {
-    pub fn show(&mut self, ui: &mut Ui) {
+    pub fn show(&mut self, ui: &mut Ui, quality_preference: &mut Quality) -> bool {
         ui.heading("Galería 3D");
         ui.label(theme::secondary(
             "Visor de esculturas y arquitectura original, sin interacción de juego.",
         ));
-        let previous = (self.exhibit, self.angle);
+        let previous = (self.exhibit, self.angle, self.quality);
+        let original_quality = *quality_preference;
+        self.quality = original_quality;
         ui.horizontal_wrapped(|ui| {
             for exhibit in [
                 Exhibit::Gallery,
@@ -66,19 +68,28 @@ impl Gallery {
                 self.angle = (self.angle + 1) % 8;
             }
         });
-        if self.texture.is_none() || previous != (self.exhibit, self.angle) {
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Calidad gráfica");
+            for quality in Quality::ALL {
+                ui.selectable_value(&mut self.quality, quality, quality.label());
+            }
+        });
+        *quality_preference = self.quality;
+        let preference_changed = original_quality != self.quality;
+        if self.texture.is_none() || previous != (self.exhibit, self.angle, self.quality) {
             let triangles = match geometry(self.exhibit) {
                 Ok(mesh) => mesh,
                 Err(error) => {
                     self.texture = None;
                     ui.colored_label(theme::ERROR, error);
-                    return;
+                    return preference_changed;
                 }
             };
             self.triangle_count = triangles.len();
             let image = render(
                 &triangles,
                 f32::from(self.angle) * std::f32::consts::FRAC_PI_4,
+                self.quality,
             );
             if let Some(texture) = &mut self.texture {
                 texture.set(image, TextureOptions::LINEAR);
@@ -90,15 +101,17 @@ impl Gallery {
                 ));
             }
         }
+        let [pixel_width, pixel_height] = self.quality.size();
         if let Some(texture) = &self.texture {
             let width = ui.available_width().clamp(1.0, 720.0);
-            let height = width * HEIGHT as f32 / WIDTH as f32;
+            let height = width * pixel_height as f32 / pixel_width as f32;
             ui.image((texture.id(), egui::vec2(width, height)));
         }
         ui.label(theme::secondary(&format!(
             "{} triángulos · {} × {} · imagen en caché",
-            self.triangle_count, WIDTH, HEIGHT
+            self.triangle_count, pixel_width, pixel_height
         )));
+        preference_changed
     }
 }
 
@@ -221,14 +234,15 @@ fn shade(triangle: &Triangle) -> Color32 {
     triangle.color.gamma_multiply(0.45 + 0.55 * light)
 }
 
-fn project(p: Point, angle: f32) -> Point {
+fn project(p: Point, angle: f32, [width, height]: [usize; 2]) -> Point {
     let [x, y, z] = p;
     let (sin, cos) = angle.sin_cos();
     let horizontal = x * cos - z * sin;
     let forward = x * sin + z * cos;
+    let scale = height as f32 * (37.0 / 300.0);
     [
-        WIDTH as f32 * 0.5 + horizontal * 37.0,
-        HEIGHT as f32 * 0.62 + (forward * 0.55 - y * 0.835) * 37.0,
+        width as f32 * 0.5 + horizontal * scale,
+        height as f32 * 0.62 + (forward * 0.55 - y * 0.835) * scale,
         forward * 0.835 + y * 0.55,
     ]
 }
@@ -237,19 +251,20 @@ fn edge(a: Point, b: Point, x: f32, y: f32) -> f32 {
     (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])
 }
 
-fn render(mesh: &[Triangle], angle: f32) -> ColorImage {
-    let mut image = ColorImage::new([WIDTH, HEIGHT], theme::BG);
-    let mut depth = vec![f32::NEG_INFINITY; WIDTH * HEIGHT];
+fn render(mesh: &[Triangle], angle: f32, quality: Quality) -> ColorImage {
+    let [width, height] = quality.size();
+    let mut image = ColorImage::new([width, height], theme::BG);
+    let mut depth = vec![f32::NEG_INFINITY; width * height];
     for triangle in mesh {
-        let [a, b, c] = triangle.points.map(|p| project(p, angle));
+        let [a, b, c] = triangle.points.map(|p| project(p, angle, [width, height]));
         let area = edge(a, b, c[0], c[1]);
         if area.abs() < 0.0001 {
             continue;
         }
         let x0 = a[0].min(b[0]).min(c[0]).floor().max(0.0) as usize;
-        let x1 = a[0].max(b[0]).max(c[0]).ceil().min(WIDTH as f32) as usize;
+        let x1 = a[0].max(b[0]).max(c[0]).ceil().min(width as f32) as usize;
         let y0 = a[1].min(b[1]).min(c[1]).floor().max(0.0) as usize;
-        let y1 = a[1].max(b[1]).max(c[1]).ceil().min(HEIGHT as f32) as usize;
+        let y1 = a[1].max(b[1]).max(c[1]).ceil().min(height as f32) as usize;
         let color = shade(triangle);
         for y in y0..y1 {
             for x in x0..x1 {
@@ -262,7 +277,7 @@ fn render(mesh: &[Triangle], angle: f32) -> ColorImage {
                     continue;
                 }
                 let z = w0 * a[2] + w1 * b[2] + w2 * c[2];
-                let index = y * WIDTH + x;
+                let index = y * width + x;
                 if z > depth[index] {
                     depth[index] = z;
                     image.pixels[index] = color;
@@ -288,9 +303,11 @@ mod tests {
             let mesh = geometry(exhibit)?;
             assert!(!mesh.is_empty());
             assert!(mesh.len() < 1000);
-            let image = render(&mesh, 0.5);
-            assert_eq!(image.size, [WIDTH, HEIGHT]);
-            assert!(image.pixels.iter().any(|pixel| *pixel != theme::BG));
+            for quality in [Quality::Low, Quality::Medium, Quality::High] {
+                let image = render(&mesh, 0.5, quality);
+                assert_eq!(image.size, quality.size());
+                assert!(image.pixels.iter().any(|pixel| *pixel != theme::BG));
+            }
         }
         Ok(())
     }
