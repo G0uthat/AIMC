@@ -78,3 +78,7 @@ La aprobación de CI no sustituye las pruebas visuales ni valida la GPU. No hay 
 ## Importación de arte integrado
 
 El visor incorpora una cuarta exposición, «Escultura OBJ», que carga directamente los archivos originales `assets/art/gallery.obj` y `gallery.mtl` incluidos en el ejecutable. Se admiten posiciones, caras de tres o cuatro vértices, índices positivos y colores difusos Kd del material. El lector rechaza índices inválidos, valores no finitos y geometría fuera del presupuesto. No abre rutas externas ni descarga recursos; no es todavía un importador GLB/GLTF general. El visor sigue usando el rasterizador por software con textura en caché. Las pruebas verifican el modelo original, la triangulación, entradas incorrectas y la producción de píxeles visibles.
+
+## Calidad gráfica del visor
+
+El visor de arte ofrece tres resoluciones internas: Baja (320 × 200), Media (480 × 300, predeterminada) y Alta (720 × 450). Todas conservan la proporción 16:10 y el encuadre ortográfico. La textura se regenera solo cuando cambia la exposición, el ángulo o la calidad. La prueba de render verifica las cuatro exposiciones en cada resolución. La elección dura hasta cerrar la aplicación; no se mide todavía el tiempo de render en hardware real. No es un motor de juego en GPU.
