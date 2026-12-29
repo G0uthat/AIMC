@@ -2,7 +2,7 @@
 
 pub mod diagnostics;
 
-use aimc_core::Preferences;
+use aimc_core::{GalleryQuality, Preferences};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
@@ -25,7 +25,7 @@ pub enum StorageError {
     FutureVersion(i64),
 }
 
-const CONFIG_VERSION: u32 = 3;
+const CONFIG_VERSION: u32 = 4;
 
 fn reject_future_version(bytes: &[u8]) -> Result<(), StorageError> {
     let version = std::str::from_utf8(bytes)
@@ -48,6 +48,8 @@ struct Config {
     show_streak: bool,
     #[serde(default)]
     reduced_motion: bool,
+    #[serde(default = "default_gallery_quality")]
+    gallery_quality: String,
     #[serde(default = "default_prompt")]
     encouragement_prompt: String,
 }
@@ -55,6 +57,10 @@ struct Config {
 fn default_show_streak() -> bool {
     true
 }
+fn default_gallery_quality() -> String {
+    GalleryQuality::default().key().into()
+}
+
 fn default_prompt() -> String {
     aimc_core::DEFAULT_PROMPT.into()
 }
@@ -100,6 +106,8 @@ impl Storage {
                 pointer_speed: config.pointer_speed,
                 show_streak: config.show_streak,
                 reduced_motion: config.reduced_motion,
+                gallery_quality: GalleryQuality::from_key(&config.gallery_quality)
+                    .unwrap_or_default(),
                 encouragement_prompt: config.encouragement_prompt,
             };
             if (1..=CONFIG_VERSION).contains(&config.version) && preferences.is_valid() {
@@ -143,6 +151,7 @@ impl Storage {
             pointer_speed: preferences.pointer_speed,
             show_streak: preferences.show_streak,
             reduced_motion: preferences.reduced_motion,
+            gallery_quality: preferences.gallery_quality.key().into(),
             encouragement_prompt: preferences.encouragement_prompt.clone(),
         };
         let data = toml::to_string_pretty(&config)?;
@@ -171,6 +180,7 @@ mod tests {
             pointer_speed: 1.25,
             show_streak: false,
             reduced_motion: true,
+            gallery_quality: GalleryQuality::Low,
             encouragement_prompt: "Un mensaje breve".into(),
         };
         storage.save(&preferences)?;
@@ -209,6 +219,35 @@ mod tests {
         let loaded = storage.load()?;
         assert!(!loaded.preferences.reduced_motion);
         assert!(!loaded.preferences.show_streak);
+        assert!(loaded.notice.is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn version_three_preserves_motion_and_defaults_quality() -> Result<(), StorageError> {
+        let dir = tempfile::tempdir()?;
+        let storage = Storage::new(dir.path().to_path_buf())?;
+        fs::write(
+            storage.root().join("config.toml"),
+            "version = 3\npointer_speed = 1.0\nreduced_motion = true\n",
+        )?;
+        let loaded = storage.load()?;
+        assert!(loaded.preferences.reduced_motion);
+        assert_eq!(loaded.preferences.gallery_quality, GalleryQuality::Medium);
+        assert!(loaded.notice.is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn unknown_quality_uses_safe_default() -> Result<(), StorageError> {
+        let dir = tempfile::tempdir()?;
+        let storage = Storage::new(dir.path().to_path_buf())?;
+        fs::write(
+            storage.root().join("config.toml"),
+            "version = 4\npointer_speed = 1.0\ngallery_quality = \"unknown\"\n",
+        )?;
+        let loaded = storage.load()?;
+        assert_eq!(loaded.preferences.gallery_quality, GalleryQuality::Medium);
         assert!(loaded.notice.is_none());
         Ok(())
     }
