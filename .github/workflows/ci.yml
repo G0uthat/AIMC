@@ -10,46 +10,30 @@ jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 35
-    outputs:
-      generated: ${{ steps.bootstrap.outputs.generated }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Install pinned toolchain
         run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy --target x86_64-pc-windows-msvc
-      - name: Prepare missing lockfile
-        id: bootstrap
+      - name: Require committed lockfile
         shell: pwsh
         run: |
-          if (!(Test-Path Cargo.lock)) {
-            cargo generate-lockfile
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            cargo fmt --all
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            "generated=true" >> $env:GITHUB_OUTPUT
-            Write-Warning "Bootstrap temporal: confirma Cargo.lock y el código formateado antes de publicar."
-          } else {
-            "generated=false" >> $env:GITHUB_OUTPUT
-          }
-      - name: Save bootstrap files
-        if: steps.bootstrap.outputs.generated == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: aimc-bootstrap
-          path: |
-            Cargo.lock
-            crates/**/*.rs
-          if-no-files-found: error
+          if (!(Test-Path Cargo.lock)) { throw 'Cargo.lock is missing' }
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
       - run: cargo build --workspace --release --locked --target x86_64-pc-windows-msvc
-      - name: Smoke test version
+      - name: Smoke test both executable versions
         shell: pwsh
         run: |
-          & target/x86_64-pc-windows-msvc/release/aimc.exe --version
+          $bin = 'target/x86_64-pc-windows-msvc/release'
+          $app = (& "$bin/aimc.exe" --version | Out-String).Trim()
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $updater = (& "$bin/aimc-updater.exe" --version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($app -notmatch '^\d+\.\d+\.\d+$' -or $updater -ne $app) { throw 'Inconsistent executable versions' }
+          Write-Host "Validated version: $app"
       - name: Smoke test diagnostics
         shell: pwsh
         run: |
@@ -62,33 +46,3 @@ jobs:
             target/x86_64-pc-windows-msvc/release/aimc.exe
             target/x86_64-pc-windows-msvc/release/aimc-updater.exe
           if-no-files-found: error
-
-  persist-bootstrap:
-    needs: windows
-    if: needs.windows.outputs.generated == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: windows-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: true
-      - uses: actions/download-artifact@v4
-        with:
-          name: aimc-bootstrap
-          path: .
-      - name: Commit validated bootstrap files
-        shell: pwsh
-        run: |
-          if (!(Test-Path Cargo.lock)) { throw 'No se encontró el lockfile validado.' }
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- Cargo.lock ':(glob)crates/**/*.rs'
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git diff --cached --quiet
-          if ($LASTEXITCODE -eq 0) { exit 0 }
-          git commit -m "Pin validated Cargo.lock and formatted Rust sources"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git push origin HEAD:refs/heads/main
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -9,10 +9,52 @@ pub const DEFAULT_PROMPT: &str =
 
 pub mod streak;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GalleryQuality {
+    Low,
+    #[default]
+    Medium,
+    High,
+}
+
+impl GalleryQuality {
+    pub const ALL: [Self; 3] = [Self::Low, Self::Medium, Self::High];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Low => "low",
+            Self::Medium => "medium",
+            Self::High => "high",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|quality| quality.key() == key)
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Low => "Baja",
+            Self::Medium => "Media",
+            Self::High => "Alta",
+        }
+    }
+
+    pub fn size(self) -> [usize; 2] {
+        match self {
+            Self::Low => [320, 200],
+            Self::Medium => [480, 300],
+            Self::High => [720, 450],
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Preferences {
     pub pointer_speed: f32,
     pub show_streak: bool,
+    pub reduced_motion: bool,
+    pub gallery_quality: GalleryQuality,
     pub encouragement_prompt: String,
 }
 
@@ -21,6 +63,8 @@ impl Default for Preferences {
         Self {
             pointer_speed: DEFAULT_SPEED,
             show_streak: true,
+            reduced_motion: false,
+            gallery_quality: GalleryQuality::default(),
             encouragement_prompt: DEFAULT_PROMPT.into(),
         }
     }
@@ -37,6 +81,15 @@ impl Preferences {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gallery_quality_keys_round_trip() {
+        for quality in GalleryQuality::ALL {
+            assert_eq!(GalleryQuality::from_key(quality.key()), Some(quality));
+        }
+        assert_eq!(GalleryQuality::from_key("unknown"), None);
+        assert_eq!(GalleryQuality::default(), GalleryQuality::Medium);
+    }
 
     #[test]
     fn default_is_valid() {

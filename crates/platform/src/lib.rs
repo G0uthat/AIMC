@@ -2,7 +2,7 @@
 
 pub mod diagnostics;
 
-use aimc_core::Preferences;
+use aimc_core::{GalleryQuality, Preferences};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
@@ -21,6 +21,23 @@ pub enum StorageError {
     Serialize(#[from] toml::ser::Error),
     #[error("Configuración no válida")]
     Invalid,
+    #[error("Configuración de una versión más reciente ({0}); no se modificará")]
+    FutureVersion(i64),
+}
+
+const CONFIG_VERSION: u32 = 4;
+
+fn reject_future_version(bytes: &[u8]) -> Result<(), StorageError> {
+    let version = std::str::from_utf8(bytes)
+        .ok()
+        .and_then(|text| toml::from_str::<toml::Value>(text).ok())
+        .and_then(|value| value.get("version").and_then(toml::Value::as_integer));
+    if let Some(version) = version {
+        if version > i64::from(CONFIG_VERSION) {
+            return Err(StorageError::FutureVersion(version));
+        }
+    }
+    Ok(())
 }
 
 #[derive(Serialize, Deserialize)]
@@ -29,6 +46,10 @@ struct Config {
     pointer_speed: f32,
     #[serde(default = "default_show_streak")]
     show_streak: bool,
+    #[serde(default)]
+    reduced_motion: bool,
+    #[serde(default = "default_gallery_quality")]
+    gallery_quality: String,
     #[serde(default = "default_prompt")]
     encouragement_prompt: String,
 }
@@ -36,6 +57,10 @@ struct Config {
 fn default_show_streak() -> bool {
     true
 }
+fn default_gallery_quality() -> String {
+    GalleryQuality::default().key().into()
+}
+
 fn default_prompt() -> String {
     aimc_core::DEFAULT_PROMPT.into()
 }
@@ -72,6 +97,7 @@ impl Storage {
             }
             Err(error) => return Err(error.into()),
         };
+        reject_future_version(&bytes)?;
         let decoded = std::str::from_utf8(&bytes)
             .ok()
             .and_then(|text| toml::from_str::<Config>(text).ok());
@@ -79,9 +105,12 @@ impl Storage {
             let preferences = Preferences {
                 pointer_speed: config.pointer_speed,
                 show_streak: config.show_streak,
+                reduced_motion: config.reduced_motion,
+                gallery_quality: GalleryQuality::from_key(&config.gallery_quality)
+                    .unwrap_or_default(),
                 encouragement_prompt: config.encouragement_prompt,
             };
-            if (config.version == 1 || config.version == 2) && preferences.is_valid() {
+            if (1..=CONFIG_VERSION).contains(&config.version) && preferences.is_valid() {
                 return Ok(Loaded {
                     preferences,
                     notice: None,
@@ -112,10 +141,17 @@ impl Storage {
         if !preferences.is_valid() {
             return Err(StorageError::Invalid);
         }
+        match fs::read(self.root.join("config.toml")) {
+            Ok(bytes) => reject_future_version(&bytes)?,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
         let config = Config {
-            version: 2,
+            version: CONFIG_VERSION,
             pointer_speed: preferences.pointer_speed,
             show_streak: preferences.show_streak,
+            reduced_motion: preferences.reduced_motion,
+            gallery_quality: preferences.gallery_quality.key().into(),
             encouragement_prompt: preferences.encouragement_prompt.clone(),
         };
         let data = toml::to_string_pretty(&config)?;
@@ -143,6 +179,8 @@ mod tests {
         let preferences = Preferences {
             pointer_speed: 1.25,
             show_streak: false,
+            reduced_motion: true,
+            gallery_quality: GalleryQuality::Low,
             encouragement_prompt: "Un mensaje breve".into(),
         };
         storage.save(&preferences)?;
@@ -167,6 +205,70 @@ mod tests {
             }
         );
         assert!(loaded.notice.is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn version_two_loads_with_motion_default() -> Result<(), StorageError> {
+        let dir = tempfile::tempdir()?;
+        let storage = Storage::new(dir.path().to_path_buf())?;
+        fs::write(
+            storage.root().join("config.toml"),
+            "version = 2\npointer_speed = 1.25\nshow_streak = false\n",
+        )?;
+        let loaded = storage.load()?;
+        assert!(!loaded.preferences.reduced_motion);
+        assert!(!loaded.preferences.show_streak);
+        assert!(loaded.notice.is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn version_three_preserves_motion_and_defaults_quality() -> Result<(), StorageError> {
+        let dir = tempfile::tempdir()?;
+        let storage = Storage::new(dir.path().to_path_buf())?;
+        fs::write(
+            storage.root().join("config.toml"),
+            "version = 3\npointer_speed = 1.0\nreduced_motion = true\n",
+        )?;
+        let loaded = storage.load()?;
+        assert!(loaded.preferences.reduced_motion);
+        assert_eq!(loaded.preferences.gallery_quality, GalleryQuality::Medium);
+        assert!(loaded.notice.is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn unknown_quality_uses_safe_default() -> Result<(), StorageError> {
+        let dir = tempfile::tempdir()?;
+        let storage = Storage::new(dir.path().to_path_buf())?;
+        fs::write(
+            storage.root().join("config.toml"),
+            "version = 4\npointer_speed = 1.0\ngallery_quality = \"unknown\"\n",
+        )?;
+        let loaded = storage.load()?;
+        assert_eq!(loaded.preferences.gallery_quality, GalleryQuality::Medium);
+        assert!(loaded.notice.is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn future_config_is_preserved() -> Result<(), StorageError> {
+        let dir = tempfile::tempdir()?;
+        let storage = Storage::new(dir.path().to_path_buf())?;
+        let path = storage.root().join("config.toml");
+        let original = "version = 99\nnew_setting = true\n";
+        fs::write(&path, original)?;
+        assert!(matches!(
+            storage.load(),
+            Err(StorageError::FutureVersion(99))
+        ));
+        assert!(matches!(
+            storage.save(&Preferences::default()),
+            Err(StorageError::FutureVersion(99))
+        ));
+        assert_eq!(fs::read_to_string(&path)?, original);
+        assert!(!storage.root().join("backups").exists());
         Ok(())
     }
 

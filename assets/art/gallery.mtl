@@ -1,0 +1,21 @@
+# Original matte materials for AIMC
+newmtl Graphite
+Ka 0.06 0.07 0.06
+Kd 0.16 0.19 0.17
+Ks 0.05 0.05 0.05
+Ns 8
+illum 2
+
+newmtl Stone
+Ka 0.10 0.11 0.10
+Kd 0.36 0.39 0.37
+Ks 0.05 0.05 0.05
+Ns 8
+illum 2
+
+newmtl Emerald
+Ka 0.03 0.10 0.05
+Kd 0.18 0.62 0.35
+Ks 0.12 0.12 0.12
+Ns 16
+illum 2
