@@ -84,7 +84,10 @@ impl Home {
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     if ui
-                        .add_enabled(!compact, egui::Button::new(if collapsed { ">" } else { "<" }))
+                        .add_enabled(
+                            !compact,
+                            egui::Button::new(if collapsed { ">" } else { "<" }),
+                        )
                         .on_hover_text("Contraer o expandir")
                         .clicked()
                     {
@@ -108,7 +111,11 @@ impl Home {
                     } else {
                         theme::TEXT
                     }))
-                    .fill(if active { theme::ELEVATED } else { theme::SURFACE })
+                    .fill(if active {
+                        theme::ELEVATED
+                    } else {
+                        theme::SURFACE
+                    })
                     .min_size(Vec2::new(ui.available_width(), 40.0));
                     if ui.add(button).on_hover_text(page.label()).clicked() {
                         self.page = page;
@@ -207,10 +214,16 @@ impl Home {
             theme::panel().show(ui, |ui| {
                 ui.label(theme::secondary("Racha de actividad"));
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new(format!("{} días", streak.current)).size(26.0).strong());
+                    ui.label(
+                        RichText::new(format!("{} días", streak.current))
+                            .size(26.0)
+                            .strong(),
+                    );
                     ui.label(theme::secondary(&format!("Récord: {} días", streak.best)));
                 });
-                ui.label(theme::secondary("Descansar también forma parte del progreso."));
+                ui.label(theme::secondary(
+                    "Descansar también forma parte del progreso.",
+                ));
             });
         }
     }
@@ -254,7 +267,9 @@ impl Home {
         } else {
             self.cards(ui, &matching);
         }
-        ui.label(theme::secondary("Los ejercicios todavía no están disponibles para jugar."));
+        ui.label(theme::secondary(
+            "Los ejercicios todavía no están disponibles para jugar.",
+        ));
     }
 
     fn cards(&mut self, ui: &mut Ui, exercises: &[Exercise]) {
@@ -273,7 +288,10 @@ impl Home {
                         ui.label(RichText::new(exercise.name()).strong().size(18.0));
                         ui.label(theme::secondary(exercise.category().label()));
                         ui.label(theme::secondary("Mejor marca: sin datos"));
-                        if ui.selectable_label(self.selected == Some(exercise), "Seleccionar").clicked() {
+                        if ui
+                            .selectable_label(self.selected == Some(exercise), "Seleccionar")
+                            .clicked()
+                        {
                             self.selected = Some(exercise);
                         }
                     });
@@ -287,7 +305,9 @@ impl Home {
         ui.label(RichText::new("Historial").size(32.0).strong());
         theme::panel().show(ui, |ui| {
             ui.heading("Sin sesiones");
-            ui.label(theme::secondary("Las sesiones completadas aparecerán aquí."));
+            ui.label(theme::secondary(
+                "Las sesiones completadas aparecerán aquí.",
+            ));
             if ui.add(theme::primary("Explorar ejercicios")).clicked() {
                 self.page = Page::Exercises;
             }
@@ -297,7 +317,9 @@ impl Home {
     fn settings(ui: &mut Ui, preferences: &mut Preferences) -> bool {
         ui.label(RichText::new("Ajustes").size(32.0).strong());
         ui.heading("Control");
-        ui.label(theme::secondary("Preferencia local; no modifica otros juegos."));
+        ui.label(theme::secondary(
+            "Preferencia local; no modifica otros juegos.",
+        ));
         ui.add(
             egui::Slider::new(&mut preferences.pointer_speed, MIN_SPEED..=MAX_SPEED)
                 .fixed_decimals(2)
@@ -311,7 +333,9 @@ impl Home {
         ui.checkbox(&mut preferences.show_streak, "Mostrar racha en Inicio");
         ui.separator();
         ui.heading("Preferencias de ánimo");
-        ui.label(theme::secondary("Prompt local. No incluyas datos privados."));
+        ui.label(theme::secondary(
+            "Prompt local. No incluyas datos privados.",
+        ));
         ui.add(
             egui::TextEdit::multiline(&mut preferences.encouragement_prompt)
                 .desired_rows(3)
@@ -326,7 +350,9 @@ impl Home {
         if ui.button("Restablecer prompt").clicked() {
             preferences.encouragement_prompt = DEFAULT_PROMPT.into();
         }
-        ui.label(theme::secondary("La conexión con IA todavía no está habilitada."));
+        ui.label(theme::secondary(
+            "La conexión con IA todavía no está habilitada.",
+        ));
         ui.add_space(16.0);
         ui.add(theme::primary("Guardar preferencias")).clicked()
     }
