@@ -159,11 +159,7 @@ fn matte_sphere(painter: &Painter, center: Pos2, radius: f32, tint: Color32, lig
         let shade = tint.gamma_multiply(0.38 + 0.48 * t);
         painter.circle_filled(center + offset, radius * (0.96 - 0.60 * t), shade);
     }
-    painter.circle_stroke(
-        center,
-        radius,
-        Stroke::new(0.7, tint.gamma_multiply(0.55)),
-    );
+    painter.circle_stroke(center, radius, Stroke::new(0.7, tint.gamma_multiply(0.55)));
 }
 
 #[cfg(test)]
