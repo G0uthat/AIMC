@@ -48,10 +48,11 @@ El commit `564724bf7f69f15f06300e4f144d0f027f4c596b` del PR #7 superó todas las
 | Tiempo de arranque hasta ventana visible (ms) | Pendiente |
 | RAM en reposo | 244,2 MB mostrados por Administrador de tareas, observación puntual |
 | CPU en reposo (%) | 0,1 %, observación puntual |
-| GPU, controlador y backend efectivo | Pendiente |
+| GPU | NVIDIA GeForce RTX 3050, 4 GB de VRAM (declarado por el usuario) |
+| Controlador y backend efectivo | Pendiente |
 | Pruebas visuales a 1280×720 y 1920×1080, DPI 100 % y 150 % | Pendiente |
 
-El 29 de diciembre de 2026 el usuario aportó una captura del Administrador de tareas de su equipo Windows. La fila aimc muestra CPU 0,1 %, memoria 244,2 MB, disco 0 MB/s y red 0 Mbps. Se registra la unidad tal como aparece en pantalla; no se conoce la versión exacta del binario, la duración de la observación ni la configuración de hardware. No equivale al muestreo de 60 segundos ni a una media. Las demás pruebas físicas siguen pendientes. No se declaran mejoras de rendimiento.
+El 29 de diciembre de 2026 el usuario aportó una captura del Administrador de tareas de su equipo Windows. La fila aimc muestra CPU 0,1 %, memoria 244,2 MB, disco 0 MB/s y red 0 Mbps. Se registra la unidad tal como aparece en pantalla; no se conoce la versión exacta del binario, la duración de la observación ni la configuración de hardware. No equivale al muestreo de 60 segundos ni a una media. El usuario también identifica su GPU como una NVIDIA GeForce RTX 3050 de 4 GB de VRAM. No se ha comprobado el modelo exacto, controlador ni adaptador/backend utilizado por AIMC. Las demás pruebas físicas siguen pendientes. No se declaran mejoras de rendimiento.
 
 ### Protocolo reproducible
 
