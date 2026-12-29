@@ -1,6 +1,8 @@
 use crate::theme;
 use egui::{Color32, ColorImage, TextureHandle, TextureOptions, Ui};
 
+mod art;
+
 const WIDTH: usize = 480;
 const HEIGHT: usize = 300;
 type Point = [f32; 3];
@@ -17,6 +19,7 @@ enum Exhibit {
     Gallery,
     Garden,
     Pavilion,
+    Sculpture,
 }
 
 impl Exhibit {
@@ -25,6 +28,7 @@ impl Exhibit {
             Self::Gallery => "Galería esmeralda",
             Self::Garden => "Jardín geométrico",
             Self::Pavilion => "Pabellón",
+            Self::Sculpture => "Escultura OBJ",
         }
     }
 }
@@ -45,7 +49,12 @@ impl Gallery {
         ));
         let previous = (self.exhibit, self.angle);
         ui.horizontal_wrapped(|ui| {
-            for exhibit in [Exhibit::Gallery, Exhibit::Garden, Exhibit::Pavilion] {
+            for exhibit in [
+                Exhibit::Gallery,
+                Exhibit::Garden,
+                Exhibit::Pavilion,
+                Exhibit::Sculpture,
+            ] {
                 ui.selectable_value(&mut self.exhibit, exhibit, exhibit.label());
             }
         });
@@ -58,7 +67,14 @@ impl Gallery {
             }
         });
         if self.texture.is_none() || previous != (self.exhibit, self.angle) {
-            let triangles = geometry(self.exhibit);
+            let triangles = match geometry(self.exhibit) {
+                Ok(mesh) => mesh,
+                Err(error) => {
+                    self.texture = None;
+                    ui.colored_label(theme::ERROR, error);
+                    return;
+                }
+            };
             self.triangle_count = triangles.len();
             let image = render(
                 &triangles,
@@ -86,7 +102,7 @@ impl Gallery {
     }
 }
 
-fn geometry(exhibit: Exhibit) -> Vec<Triangle> {
+fn geometry(exhibit: Exhibit) -> Result<Vec<Triangle>, &'static str> {
     let mut mesh = Vec::new();
     let stone = Color32::from_rgb(105, 119, 110);
     let green = Color32::from_rgb(50, 175, 106);
@@ -114,8 +130,9 @@ fn geometry(exhibit: Exhibit) -> Vec<Triangle> {
             cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.6, 1.0], stone);
             sphere(&mut mesh, [0.0, 1.1, 0.0], 0.5, green);
         }
+        Exhibit::Sculpture => return art::load(),
     }
-    mesh
+    Ok(mesh)
 }
 
 fn cuboid(mesh: &mut Vec<Triangle>, origin: Point, size: Point, color: Color32) {
@@ -261,14 +278,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn scenes_are_compact_and_produce_visible_images() {
-        for exhibit in [Exhibit::Gallery, Exhibit::Garden, Exhibit::Pavilion] {
-            let mesh = geometry(exhibit);
+    fn scenes_are_compact_and_produce_visible_images() -> Result<(), &'static str> {
+        for exhibit in [
+            Exhibit::Gallery,
+            Exhibit::Garden,
+            Exhibit::Pavilion,
+            Exhibit::Sculpture,
+        ] {
+            let mesh = geometry(exhibit)?;
             assert!(!mesh.is_empty());
             assert!(mesh.len() < 1000);
             let image = render(&mesh, 0.5);
             assert_eq!(image.size, [WIDTH, HEIGHT]);
             assert!(image.pixels.iter().any(|pixel| *pixel != theme::BG));
         }
+        Ok(())
     }
 }

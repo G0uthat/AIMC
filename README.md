@@ -74,3 +74,7 @@ Desde Inicio, «Explorar galería 3D» abre tres escenas originales de exposici�
 5. Verificar interfaz a 1280×720 y 1920×1080, DPI 100–150 %.
 
 La aprobación de CI no sustituye las pruebas visuales ni valida la GPU. No hay motor de juego completo, historial real, reproducción multimedia ni API de ánimo conectada.
+
+## Importación de arte integrado
+
+El visor incorpora una cuarta exposición, «Escultura OBJ», que carga directamente los archivos originales `assets/art/gallery.obj` y `gallery.mtl` incluidos en el ejecutable. Se admiten posiciones, caras de tres o cuatro vértices, índices positivos y colores difusos Kd del material. El lector rechaza índices inválidos, valores no finitos y geometría fuera del presupuesto. No abre rutas externas ni descarga recursos; no es todavía un importador GLB/GLTF general. El visor sigue usando el rasterizador por software con textura en caché. Las pruebas verifican el modelo original, la triangulación, entradas incorrectas y la producción de píxeles visibles.
