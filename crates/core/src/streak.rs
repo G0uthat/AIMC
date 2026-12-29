@@ -11,7 +11,11 @@ pub struct Streak {
 
 impl Streak {
     pub fn from_days(today: i64, completed_days: &[i64]) -> Self {
-        let days: BTreeSet<i64> = completed_days.iter().copied().filter(|day| *day <= today).collect();
+        let days: BTreeSet<i64> = completed_days
+            .iter()
+            .copied()
+            .filter(|day| *day <= today)
+            .collect();
         let mut best = 0;
         let mut run = 0;
         let mut previous: Option<i64> = None;
@@ -24,7 +28,9 @@ impl Streak {
             best = best.max(run);
             previous = Some(day);
         }
-        let current = if previous.is_some() && (previous == Some(today) || previous == today.checked_sub(1)) {
+        let current = if previous.is_some()
+            && (previous == Some(today) || previous == today.checked_sub(1))
+        {
             run
         } else {
             0
@@ -44,16 +50,34 @@ mod tests {
 
     #[test]
     fn duplicate_and_future_days_do_not_count() {
-        assert_eq!(Streak::from_days(100, &[100, 98, 99, 99, 101]), Streak { current: 3, best: 3 });
+        assert_eq!(
+            Streak::from_days(100, &[100, 98, 99, 99, 101]),
+            Streak {
+                current: 3,
+                best: 3
+            }
+        );
     }
 
     #[test]
     fn yesterday_is_still_current() {
-        assert_eq!(Streak::from_days(100, &[98, 99]), Streak { current: 2, best: 2 });
+        assert_eq!(
+            Streak::from_days(100, &[98, 99]),
+            Streak {
+                current: 2,
+                best: 2
+            }
+        );
     }
 
     #[test]
     fn gaps_do_not_erase_personal_best() {
-        assert_eq!(Streak::from_days(100, &[92, 93, 94, 97]), Streak { current: 0, best: 3 });
+        assert_eq!(
+            Streak::from_days(100, &[92, 93, 94, 97]),
+            Streak {
+                current: 0,
+                best: 3
+            }
+        );
     }
 }

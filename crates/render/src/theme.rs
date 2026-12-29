@@ -1,4 +1,6 @@
-use egui::{Color32, CornerRadius, FontFamily, FontId, Frame, Margin, RichText, Stroke, TextStyle, Vec2};
+use egui::{
+    Color32, CornerRadius, FontFamily, FontId, Frame, Margin, RichText, Stroke, TextStyle, Vec2,
+};
 
 pub const BG: Color32 = Color32::from_rgb(14, 17, 15);
 pub const SURFACE: Color32 = Color32::from_rgb(22, 26, 23);
@@ -20,8 +22,14 @@ pub const TRANSITION_SECONDS: f32 = 0.12;
 pub fn apply(ctx: &egui::Context, system_font: Option<Vec<u8>>) {
     if let Some(bytes) = system_font {
         let mut fonts = egui::FontDefinitions::default();
-        fonts.font_data.insert("Segoe UI".into(), egui::FontData::from_owned(bytes).into());
-        fonts.families.entry(FontFamily::Proportional).or_default().insert(0, "Segoe UI".into());
+        fonts
+            .font_data
+            .insert("Segoe UI".into(), egui::FontData::from_owned(bytes).into());
+        fonts
+            .families
+            .entry(FontFamily::Proportional)
+            .or_default()
+            .insert(0, "Segoe UI".into());
         ctx.set_fonts(fonts);
     }
     let mut style = (*ctx.style()).clone();
@@ -29,10 +37,18 @@ pub fn apply(ctx: &egui::Context, system_font: Option<Vec<u8>>) {
     style.spacing.item_spacing = Vec2::splat(GAP);
     style.spacing.button_padding = Vec2::new(16.0, 8.0);
     style.spacing.interact_size.y = 32.0;
-    style.text_styles.insert(TextStyle::Heading, FontId::proportional(24.0));
-    style.text_styles.insert(TextStyle::Body, FontId::proportional(14.0));
-    style.text_styles.insert(TextStyle::Button, FontId::proportional(14.0));
-    style.text_styles.insert(TextStyle::Small, FontId::proportional(12.0));
+    style
+        .text_styles
+        .insert(TextStyle::Heading, FontId::proportional(24.0));
+    style
+        .text_styles
+        .insert(TextStyle::Body, FontId::proportional(14.0));
+    style
+        .text_styles
+        .insert(TextStyle::Button, FontId::proportional(14.0));
+    style
+        .text_styles
+        .insert(TextStyle::Small, FontId::proportional(12.0));
     let mut visuals = egui::Visuals::dark();
     visuals.override_text_color = Some(TEXT);
     visuals.panel_fill = BG;
@@ -62,11 +78,18 @@ pub fn apply(ctx: &egui::Context, system_font: Option<Vec<u8>>) {
 }
 
 pub fn panel() -> Frame {
-    Frame::new().fill(SURFACE).stroke(Stroke::new(1.0, BORDER)).corner_radius(RADIUS).inner_margin(Margin::same(PADDING))
+    Frame::new()
+        .fill(SURFACE)
+        .stroke(Stroke::new(1.0, BORDER))
+        .corner_radius(RADIUS)
+        .inner_margin(Margin::same(PADDING))
 }
 
 pub fn primary(label: &str) -> egui::Button<'_> {
-    egui::Button::new(RichText::new(label).color(BG).strong()).fill(ACCENT).stroke(Stroke::NONE).corner_radius(RADIUS)
+    egui::Button::new(RichText::new(label).color(BG).strong())
+        .fill(ACCENT)
+        .stroke(Stroke::NONE)
+        .corner_radius(RADIUS)
 }
 
 pub fn secondary(text: &str) -> RichText {

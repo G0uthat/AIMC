@@ -14,15 +14,36 @@ struct App {
 
 impl App {
     fn new(ctx: &egui::Context) -> Self {
-        let font = std::env::var_os("WINDIR")
-            .and_then(|dir| std::fs::read(std::path::PathBuf::from(dir).join("Fonts").join("segoeui.ttf")).ok());
+        let font = std::env::var_os("WINDIR").and_then(|dir| {
+            std::fs::read(
+                std::path::PathBuf::from(dir)
+                    .join("Fonts")
+                    .join("segoeui.ttf"),
+            )
+            .ok()
+        });
         theme::apply(ctx, font);
         match Storage::windows() {
             Ok(storage) => match storage.load() {
-                Ok(loaded) => Self { home: Home::default(), preferences: loaded.preferences, storage: Some(storage), notice: loaded.notice },
-                Err(error) => Self { home: Home::default(), preferences: Preferences::default(), storage: None, notice: Some(error.to_string()) },
+                Ok(loaded) => Self {
+                    home: Home::default(),
+                    preferences: loaded.preferences,
+                    storage: Some(storage),
+                    notice: loaded.notice,
+                },
+                Err(error) => Self {
+                    home: Home::default(),
+                    preferences: Preferences::default(),
+                    storage: None,
+                    notice: Some(error.to_string()),
+                },
             },
-            Err(error) => Self { home: Home::default(), preferences: Preferences::default(), storage: None, notice: Some(error.to_string()) },
+            Err(error) => Self {
+                home: Home::default(),
+                preferences: Preferences::default(),
+                storage: None,
+                notice: Some(error.to_string()),
+            },
         }
     }
 }
@@ -39,7 +60,12 @@ impl eframe::App for App {
                 }
             });
         });
-        if self.home.show(ctx, &mut self.preferences, self.notice.as_deref(), Streak::default()) {
+        if self.home.show(
+            ctx,
+            &mut self.preferences,
+            self.notice.as_deref(),
+            Streak::default(),
+        ) {
             match &self.storage {
                 Some(storage) => match storage.save(&self.preferences) {
                     Ok(()) => self.notice = None,
@@ -95,16 +121,26 @@ fn main() -> eframe::Result<()> {
         }
     };
     if let Some(log) = &mut log {
-        if let Err(error) = log.record(concat!("Inicio de AIMC ", env!("CARGO_PKG_VERSION"), " con wgpu")) {
+        if let Err(error) = log.record(concat!(
+            "Inicio de AIMC ",
+            env!("CARGO_PKG_VERSION"),
+            " con wgpu"
+        )) {
             eprintln!("No se pudo escribir el registro: {error}");
         }
     }
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,
-        viewport: egui::ViewportBuilder::default().with_inner_size([1280.0, 720.0]).with_min_inner_size([640.0, 420.0]),
+        viewport: egui::ViewportBuilder::default()
+            .with_inner_size([1280.0, 720.0])
+            .with_min_inner_size([640.0, 420.0]),
         ..Default::default()
     };
-    let result = eframe::run_native("AIMC", options, Box::new(|cc| Ok(Box::new(App::new(&cc.egui_ctx)))));
+    let result = eframe::run_native(
+        "AIMC",
+        options,
+        Box::new(|cc| Ok(Box::new(App::new(&cc.egui_ctx)))),
+    );
     match &result {
         Ok(()) => {
             if let Some(log) = &mut log {
@@ -116,7 +152,9 @@ fn main() -> eframe::Result<()> {
         Err(error) => {
             eprintln!("AIMC no pudo iniciar o mantener la ventana. Comprueba los controladores gráficos. Error: {error}");
             if let Some(log) = &mut log {
-                if let Err(write_error) = log.record(&format!("Error de ventana o gráficos: {error}")) {
+                if let Err(write_error) =
+                    log.record(&format!("Error de ventana o gráficos: {error}"))
+                {
                     eprintln!("No se pudo escribir el registro: {write_error}");
                 }
                 eprintln!("Registro: {}", log.path().display());

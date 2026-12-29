@@ -32,23 +32,34 @@ fn check_latest() -> Result<Version, String> {
         .timeout(Duration::from_secs(12))
         .redirects(0)
         .build();
-    let response = match agent.get(API)
+    let response = match agent
+        .get(API)
         .set("User-Agent", "AIMC-Version-Checker")
         .set("Accept", "application/vnd.github+json")
-        .call() {
-            Ok(response) => response,
-            Err(ureq::Error::Status(404, _)) => return Err("No hay una release pública disponible o el repositorio no es accesible.".into()),
-            Err(ureq::Error::Status(403 | 429, _)) => return Err("GitHub ha limitado o rechazado la consulta. Intenta más tarde.".into()),
-            Err(error) => return Err(format!("No se pudo consultar GitHub: {error}")),
-        };
+        .call()
+    {
+        Ok(response) => response,
+        Err(ureq::Error::Status(404, _)) => {
+            return Err(
+                "No hay una release pública disponible o el repositorio no es accesible.".into(),
+            )
+        }
+        Err(ureq::Error::Status(403 | 429, _)) => {
+            return Err("GitHub ha limitado o rechazado la consulta. Intenta más tarde.".into())
+        }
+        Err(error) => return Err(format!("No se pudo consultar GitHub: {error}")),
+    };
     let mut bytes = Vec::new();
-    response.into_reader().take(MAX_RESPONSE + 1).read_to_end(&mut bytes)
+    response
+        .into_reader()
+        .take(MAX_RESPONSE + 1)
+        .read_to_end(&mut bytes)
         .map_err(|error| format!("Error al leer la respuesta: {error}"))?;
     if bytes.len() as u64 > MAX_RESPONSE {
         return Err("La respuesta excede el límite permitido.".into());
     }
-    let release: Release = serde_json::from_slice(&bytes)
-        .map_err(|error| format!("Respuesta no válida: {error}"))?;
+    let release: Release =
+        serde_json::from_slice(&bytes).map_err(|error| format!("Respuesta no válida: {error}"))?;
     if release.draft || release.prerelease {
         return Err("La publicación no es una versión estable.".into());
     }
@@ -58,10 +69,13 @@ fn check_latest() -> Result<Version, String> {
 fn installed_version() -> Result<Version, String> {
     let mut args = std::env::args().skip(1);
     if args.next().as_deref() == Some("--installed-version") {
-        let version = args.next().ok_or_else(|| "Falta la versión de AIMC.".to_owned())?;
+        let version = args
+            .next()
+            .ok_or_else(|| "Falta la versión de AIMC.".to_owned())?;
         return stable_version(&version);
     }
-    let path = std::env::current_exe().map_err(|error| error.to_string())?
+    let path = std::env::current_exe()
+        .map_err(|error| error.to_string())?
         .with_file_name("version.txt");
     let version = std::fs::read_to_string(path).map_err(|_| {
         "No se encontró version.txt. Abre el verificador desde AIMC o extrae el paquete completo.".to_owned()
@@ -87,17 +101,26 @@ struct Checker {
 impl Checker {
     fn new(ctx: &egui::Context) -> Self {
         theme::apply(ctx, None);
-        Self { installed: installed_version(), latest: None, pending: None }
+        Self {
+            installed: installed_version(),
+            latest: None,
+            pending: None,
+        }
     }
 
     fn request(&mut self, ctx: &egui::Context) {
         let (tx, rx) = mpsc::channel();
         let ctx = ctx.clone();
-        match std::thread::Builder::new().name("release-check".into()).spawn(move || {
-            let _ = tx.send(check_latest());
-            ctx.request_repaint();
-        }) {
-            Ok(_) => { self.latest = None; self.pending = Some(rx); }
+        match std::thread::Builder::new()
+            .name("release-check".into())
+            .spawn(move || {
+                let _ = tx.send(check_latest());
+                ctx.request_repaint();
+            }) {
+            Ok(_) => {
+                self.latest = None;
+                self.pending = Some(rx);
+            }
             Err(error) => self.latest = Some(Err(error.to_string())),
         }
     }
@@ -107,12 +130,17 @@ impl eframe::App for Checker {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         if let Some(receiver) = &self.pending {
             match receiver.try_recv() {
-                Ok(result) => { self.latest = Some(result); self.pending = None; }
+                Ok(result) => {
+                    self.latest = Some(result);
+                    self.pending = None;
+                }
                 Err(mpsc::TryRecvError::Disconnected) => {
                     self.latest = Some(Err("La consulta terminó sin respuesta.".into()));
                     self.pending = None;
                 }
-                Err(mpsc::TryRecvError::Empty) => ctx.request_repaint_after(Duration::from_millis(150)),
+                Err(mpsc::TryRecvError::Empty) => {
+                    ctx.request_repaint_after(Duration::from_millis(150))
+                }
             }
         }
         egui::CentralPanel::default().show(ctx, |ui| {
@@ -148,7 +176,11 @@ fn main() -> eframe::Result<()> {
         viewport: egui::ViewportBuilder::default().with_inner_size([520.0, 340.0]),
         ..Default::default()
     };
-    eframe::run_native("AIMC Updater", options, Box::new(|cc| Ok(Box::new(Checker::new(&cc.egui_ctx)))))
+    eframe::run_native(
+        "AIMC Updater",
+        options,
+        Box::new(|cc| Ok(Box::new(Checker::new(&cc.egui_ctx)))),
+    )
 }
 
 #[cfg(test)]
@@ -156,9 +188,18 @@ mod tests {
     use super::*;
     #[test]
     fn semantic_order() -> Result<(), String> {
-        assert_eq!(comparison(&stable_version("v0.1.9")?, &stable_version("v0.1.10")?), "Nueva versión disponible");
-        assert_eq!(comparison(&stable_version("0.2.0")?, &stable_version("v0.2.0")?), "Tienes la última versión publicada");
-        assert_eq!(comparison(&stable_version("0.3.0")?, &stable_version("v0.2.0")?), "Tu versión es posterior a la publicación estable");
+        assert_eq!(
+            comparison(&stable_version("v0.1.9")?, &stable_version("v0.1.10")?),
+            "Nueva versión disponible"
+        );
+        assert_eq!(
+            comparison(&stable_version("0.2.0")?, &stable_version("v0.2.0")?),
+            "Tienes la última versión publicada"
+        );
+        assert_eq!(
+            comparison(&stable_version("0.3.0")?, &stable_version("v0.2.0")?),
+            "Tu versión es posterior a la publicación estable"
+        );
         Ok(())
     }
     #[test]

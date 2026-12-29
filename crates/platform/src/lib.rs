@@ -33,8 +33,12 @@ struct Config {
     encouragement_prompt: String,
 }
 
-fn default_show_streak() -> bool { true }
-fn default_prompt() -> String { aimc_core::DEFAULT_PROMPT.into() }
+fn default_show_streak() -> bool {
+    true
+}
+fn default_prompt() -> String {
+    aimc_core::DEFAULT_PROMPT.into()
+}
 
 pub struct Loaded {
     pub preferences: Preferences,
@@ -78,7 +82,10 @@ impl Storage {
                 encouragement_prompt: config.encouragement_prompt,
             };
             if (config.version == 1 || config.version == 2) && preferences.is_valid() {
-                return Ok(Loaded { preferences, notice: None });
+                return Ok(Loaded {
+                    preferences,
+                    notice: None,
+                });
             }
         }
         let backup_dir = self.root.join("backups");
@@ -94,7 +101,10 @@ impl Storage {
         self.save(&preferences)?;
         Ok(Loaded {
             preferences,
-            notice: Some(format!("Configuración restaurada. Respaldo: {}", backup_path.display())),
+            notice: Some(format!(
+                "Configuración restaurada. Respaldo: {}",
+                backup_path.display()
+            )),
         })
     }
 
@@ -112,7 +122,8 @@ impl Storage {
         let mut file = tempfile::NamedTempFile::new_in(&self.root)?;
         file.write_all(data.as_bytes())?;
         file.as_file().sync_all()?;
-        file.persist(self.root.join("config.toml")).map_err(|error| error.error)?;
+        file.persist(self.root.join("config.toml"))
+            .map_err(|error| error.error)?;
         Ok(())
     }
 
@@ -129,7 +140,11 @@ mod tests {
     fn round_trip() -> Result<(), StorageError> {
         let dir = tempfile::tempdir()?;
         let storage = Storage::new(dir.path().to_path_buf())?;
-        let preferences = Preferences { pointer_speed: 1.25, show_streak: false, encouragement_prompt: "Un mensaje breve".into() };
+        let preferences = Preferences {
+            pointer_speed: 1.25,
+            show_streak: false,
+            encouragement_prompt: "Un mensaje breve".into(),
+        };
         storage.save(&preferences)?;
         assert_eq!(storage.load()?.preferences, preferences);
         Ok(())
@@ -139,9 +154,18 @@ mod tests {
     fn version_one_loads_with_new_defaults() -> Result<(), StorageError> {
         let dir = tempfile::tempdir()?;
         let storage = Storage::new(dir.path().to_path_buf())?;
-        fs::write(storage.root().join("config.toml"), "version = 1\npointer_speed = 1.25\n")?;
+        fs::write(
+            storage.root().join("config.toml"),
+            "version = 1\npointer_speed = 1.25\n",
+        )?;
         let loaded = storage.load()?;
-        assert_eq!(loaded.preferences, Preferences { pointer_speed: 1.25, ..Preferences::default() });
+        assert_eq!(
+            loaded.preferences,
+            Preferences {
+                pointer_speed: 1.25,
+                ..Preferences::default()
+            }
+        );
         assert!(loaded.notice.is_none());
         Ok(())
     }

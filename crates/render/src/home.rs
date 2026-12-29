@@ -1,5 +1,8 @@
 use crate::theme;
-use aimc_core::{streak::Streak, Preferences, DEFAULT_PROMPT, DEFAULT_SPEED, MAX_PROMPT_CHARS, MAX_SPEED, MIN_SPEED};
+use aimc_core::{
+    streak::Streak, Preferences, DEFAULT_PROMPT, DEFAULT_SPEED, MAX_PROMPT_CHARS, MAX_SPEED,
+    MIN_SPEED,
+};
 use egui::{Align, Context, Layout, Margin, RichText, Vec2};
 
 #[derive(Default)]
@@ -9,13 +12,23 @@ pub struct Home {
 }
 
 impl Home {
-    pub fn show(&mut self, ctx: &Context, preferences: &mut Preferences, notice: Option<&str>, streak: Streak) -> bool {
+    pub fn show(
+        &mut self,
+        ctx: &Context,
+        preferences: &mut Preferences,
+        notice: Option<&str>,
+        streak: Streak,
+    ) -> bool {
         let compact = ctx.screen_rect().width() < theme::BREAKPOINT;
         let collapsed = compact || self.collapsed;
         let mut save = false;
         egui::TopBottomPanel::bottom("bottom")
             .exact_height(theme::BOTTOM)
-            .frame(egui::Frame::new().fill(theme::SURFACE).inner_margin(Margin::symmetric(16, 8)))
+            .frame(
+                egui::Frame::new()
+                    .fill(theme::SURFACE)
+                    .inner_margin(Margin::symmetric(16, 8)),
+            )
             .show(ctx, |ui| {
                 ui.horizontal_centered(|ui| {
                     ui.vertical(|ui| {
@@ -30,21 +43,49 @@ impl Home {
             });
         egui::SidePanel::left("navigation")
             .resizable(false)
-            .exact_width(if collapsed { theme::SIDEBAR_COLLAPSED } else { theme::SIDEBAR })
-            .frame(egui::Frame::new().fill(theme::SURFACE).inner_margin(Margin::same(8)))
+            .exact_width(if collapsed {
+                theme::SIDEBAR_COLLAPSED
+            } else {
+                theme::SIDEBAR
+            })
+            .frame(
+                egui::Frame::new()
+                    .fill(theme::SURFACE)
+                    .inner_margin(Margin::same(8)),
+            )
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    if ui.button(if collapsed { ">" } else { "<" }).on_hover_text("Contraer o expandir").clicked() && !compact {
+                    if ui
+                        .button(if collapsed { ">" } else { "<" })
+                        .on_hover_text("Contraer o expandir")
+                        .clicked()
+                        && !compact
+                    {
                         self.collapsed = !self.collapsed;
                     }
-                    if !collapsed { ui.label(RichText::new("AIMC").strong().size(20.0)); }
+                    if !collapsed {
+                        ui.label(RichText::new("AIMC").strong().size(20.0));
+                    }
                 });
                 ui.add_space(16.0);
-                for (name, short, active) in [("Inicio", "I", true), ("Ejercicios", "E", false), ("Historial", "H", false), ("Ajustes", "A", false)] {
+                for (name, short, active) in [
+                    ("Inicio", "I", true),
+                    ("Ejercicios", "E", false),
+                    ("Historial", "H", false),
+                    ("Ajustes", "A", false),
+                ] {
                     let label = if collapsed { short } else { name };
-                    let button = egui::Button::new(RichText::new(label).color(if active { theme::ACCENT } else { theme::TEXT }))
-                        .fill(if active { theme::ELEVATED } else { theme::SURFACE })
-                        .min_size(Vec2::new(ui.available_width(), 32.0));
+                    let button = egui::Button::new(RichText::new(label).color(if active {
+                        theme::ACCENT
+                    } else {
+                        theme::TEXT
+                    }))
+                    .fill(if active {
+                        theme::ELEVATED
+                    } else {
+                        theme::SURFACE
+                    })
+                    .min_size(Vec2::new(ui.available_width(), 32.0));
                     if ui.add(button).on_hover_text(name).clicked() && !active {
                         self.message = Some(format!("{name}: disponible en una fase posterior."));
                     }

@@ -31,8 +31,10 @@ impl StartupLog {
     }
 
     pub fn record(&mut self, event: &str) -> io::Result<()> {
-        let seconds = SystemTime::now().duration_since(UNIX_EPOCH)
-            .map(|duration| duration.as_secs()).unwrap_or_default();
+        let seconds = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_secs())
+            .unwrap_or_default();
         let single_line = event.replace(['\r', '\n'], " ");
         writeln!(self.file, "{seconds} {single_line}")?;
         self.file.flush()
