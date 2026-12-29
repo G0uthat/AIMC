@@ -4,8 +4,8 @@ use crate::{
     theme,
 };
 use aimc_core::{
-    streak::Streak, Preferences, DEFAULT_PROMPT, DEFAULT_SPEED, MAX_PROMPT_CHARS, MAX_SPEED,
-    MIN_SPEED,
+    streak::Streak, GalleryQuality, Preferences, DEFAULT_PROMPT, DEFAULT_SPEED, MAX_PROMPT_CHARS,
+    MAX_SPEED, MIN_SPEED,
 };
 use egui::{Align, Color32, Context, Layout, Margin, RichText, Ui};
 
@@ -170,7 +170,7 @@ impl Home {
                             Page::History => self.history(ui),
                             Page::Settings => save = Self::settings(ui, preferences),
                             Page::Queue => self.queue_page(ui),
-                            Page::Gallery => self.gallery_page(ui),
+                            Page::Gallery => save = self.gallery_page(ui, preferences),
                         }
                     });
             });
@@ -450,11 +450,11 @@ impl Home {
             .on_disabled_hover_text("La reproducción de sesiones aún no está disponible.");
     }
 
-    fn gallery_page(&mut self, ui: &mut Ui) {
+    fn gallery_page(&mut self, ui: &mut Ui, preferences: &mut Preferences) -> bool {
         if ui.button("Volver a Inicio").clicked() {
             self.page = Page::Home;
         }
-        self.gallery.show(ui);
+        self.gallery.show(ui, &mut preferences.gallery_quality)
     }
 
     fn history(&mut self, ui: &mut Ui) {
@@ -484,6 +484,15 @@ impl Home {
         if ui.button("Restablecer").clicked() {
             preferences.pointer_speed = DEFAULT_SPEED;
         }
+        ui.separator();
+        ui.heading("Calidad gráfica");
+        ui.horizontal_wrapped(|ui| {
+            for quality in GalleryQuality::ALL {
+                ui.selectable_value(&mut preferences.gallery_quality, quality, quality.label());
+            }
+        });
+        let [width, height] = preferences.gallery_quality.size();
+        ui.label(theme::secondary(&format!("Resolución del visor: {width} × {height}")));
         ui.separator();
         ui.heading("Accesibilidad");
         ui.checkbox(&mut preferences.reduced_motion, "Reducir movimiento");
