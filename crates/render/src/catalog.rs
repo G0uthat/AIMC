@@ -1,5 +1,5 @@
 use crate::theme;
-use egui::{pos2, vec2, Color32, Rect, Sense, Stroke, Ui};
+use egui::{pos2, vec2, Color32, Painter, Pos2, Sense, Shape, Stroke, Ui};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Category {
@@ -59,12 +59,12 @@ impl Exercise {
 
     pub fn description(self) -> &'static str {
         match self {
-            Self::Gridshot => "Composición de círculos sobre una cuadrícula.",
-            Self::Flick => "Diseño visual de un único círculo.",
-            Self::Tracking => "Formas abstractas y una trayectoria.",
-            Self::Mosaic => "Patrones de colores y formas geométricas.",
-            Self::Sequence => "Una secuencia de elementos visuales.",
-            Self::Orbit => "Formas dispuestas en una órbita.",
+            Self::Gridshot => "Galería de esferas verdes con iluminación mate.",
+            Self::Flick => "Escultura esférica en una sala de exposición.",
+            Self::Tracking => "Composición de formas abstractas en profundidad.",
+            Self::Mosaic => "Colección de formas y materiales geométricos.",
+            Self::Sequence => "Serie de esculturas en distintos planos.",
+            Self::Orbit => "Instalación escultórica de esferas.",
         }
     }
 
@@ -76,60 +76,83 @@ impl Exercise {
     }
 }
 
+/// Static illustration for the library. No gameplay or input handling.
 pub fn thumbnail(ui: &mut Ui, exercise: Exercise, height: f32) {
     let (rect, _) =
         ui.allocate_exact_size(vec2(ui.available_width().max(1.0), height), Sense::hover());
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, theme::RADIUS, theme::ELEVATED);
     let point = |x: f32, y: f32| pos2(rect.left() + rect.width() * x, rect.top() + height * y);
-    let ink = Color32::from_rgb(91, 145, 110);
-    let radius = (height * 0.11).min(rect.width() * 0.08);
-    let stroke = Stroke::new(1.0, theme::BORDER);
-    for i in 1..8 {
-        let x = i as f32 / 8.0;
-        painter.line_segment([point(x, 0.12), point(x, 0.88)], stroke);
-    }
+    let wall = Color32::from_rgb(28, 35, 30);
+    let floor = Color32::from_rgb(38, 46, 40);
+    let edge = Stroke::new(0.8, Color32::from_rgb(54, 64, 57));
+    painter.add(Shape::convex_polygon(
+        vec![point(0.0, 0.0), point(0.68, 0.0), point(0.68, 0.60), point(0.0, 0.82)],
+        wall,
+        Stroke::NONE,
+    ));
+    painter.add(Shape::convex_polygon(
+        vec![point(0.68, 0.0), point(1.0, 0.16), point(1.0, 0.82), point(0.68, 0.60)],
+        Color32::from_rgb(21, 27, 23),
+        Stroke::NONE,
+    ));
+    painter.add(Shape::convex_polygon(
+        vec![
+            point(0.0, 0.82),
+            point(0.68, 0.60),
+            point(1.0, 0.82),
+            point(1.0, 1.0),
+            point(0.0, 1.0),
+        ],
+        floor,
+        Stroke::NONE,
+    ));
     for i in 1..5 {
-        let y = i as f32 / 5.0;
-        painter.line_segment([point(0.08, y), point(0.92, y)], stroke);
+        let x = i as f32 / 5.0;
+        painter.line_segment([point(x, 1.0), point(0.68, 0.60)], edge);
     }
-    match exercise {
-        Exercise::Gridshot => {
-            for (x, y) in [(0.28, 0.38), (0.50, 0.65), (0.72, 0.32)] {
-                painter.circle_filled(point(x, y), radius, ink);
-            }
-        }
-        Exercise::Flick => {
-            painter.circle_filled(point(0.62, 0.42), radius * 1.2, ink);
-            painter.circle_stroke(point(0.62, 0.42), radius * 1.7, Stroke::new(1.0, ink));
-        }
-        Exercise::Tracking | Exercise::Orbit => {
-            let points = [
-                point(0.15, 0.70),
-                point(0.32, 0.30),
-                point(0.52, 0.55),
-                point(0.72, 0.26),
-                point(0.86, 0.57),
-            ];
-            for segment in points.windows(2) {
-                painter.line_segment([segment[0], segment[1]], Stroke::new(2.0, ink));
-            }
-            painter.circle_filled(point(0.72, 0.26), radius, ink);
-        }
-        Exercise::Mosaic | Exercise::Sequence => {
-            for (i, color) in [ink, theme::MUTED, theme::BORDER, ink]
-                .into_iter()
-                .enumerate()
-            {
-                let center = point(0.23 + i as f32 * 0.18, 0.5);
-                painter.rect_filled(
-                    Rect::from_center_size(center, vec2(radius * 1.8, radius * 1.8)),
-                    4,
-                    color,
-                );
-            }
-        }
+
+    // Hand-authored compositions for decorative cover art only.
+    let objects: &[(f32, f32, f32)] = match exercise {
+        Exercise::Gridshot => &[(0.70, 0.32, 0.12), (0.28, 0.47, 0.17), (0.53, 0.65, 0.20)],
+        Exercise::Flick => &[(0.54, 0.48, 0.28)],
+        Exercise::Tracking => &[(0.76, 0.30, 0.09), (0.55, 0.43, 0.13), (0.30, 0.59, 0.19)],
+        Exercise::Mosaic => &[(0.72, 0.42, 0.14), (0.32, 0.42, 0.14), (0.52, 0.68, 0.18)],
+        Exercise::Sequence => &[(0.72, 0.33, 0.11), (0.49, 0.47, 0.15), (0.24, 0.65, 0.19)],
+        Exercise::Orbit => &[(0.68, 0.29, 0.10), (0.48, 0.49, 0.23), (0.78, 0.69, 0.09)],
+    };
+    let scale = height.min(rect.width());
+    for &(x, y, size) in objects {
+        let center = point(x, y);
+        let radius = scale * size;
+        let shadow = pos2(center.x + radius * 0.20, center.y + radius * 0.90);
+        painter.add(Shape::ellipse_filled(
+            shadow,
+            vec2(radius * 0.85, radius * 0.20),
+            Color32::from_black_alpha(85),
+        ));
+        matte_sphere(&painter, center, radius);
     }
+}
+
+/// Layered illustration of a matte sphere; the highlights are static.
+fn matte_sphere(painter: &Painter, center: Pos2, radius: f32) {
+    painter.circle_filled(center, radius, Color32::from_rgb(21, 64, 40));
+    for i in 0..16 {
+        let t = i as f32 / 16.0;
+        let offset = vec2(-0.27, -0.30) * radius * t;
+        let shade = Color32::from_rgb(
+            (29.0 + 62.0 * t) as u8,
+            (91.0 + 82.0 * t) as u8,
+            (55.0 + 53.0 * t) as u8,
+        );
+        painter.circle_filled(center + offset, radius * (0.96 - 0.60 * t), shade);
+    }
+    painter.circle_stroke(
+        center,
+        radius,
+        Stroke::new(0.7, Color32::from_rgb(67, 111, 82)),
+    );
 }
 
 #[cfg(test)]
