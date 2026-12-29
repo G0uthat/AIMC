@@ -48,3 +48,7 @@ La cuadrícula se adapta a una, dos o tres columnas según el espacio lógico di
 Las seis vistas previas utilizan ilustraciones originales con perspectiva arquitectónica, suelo, paredes, sombras y esferas mate. Son ilustraciones estáticas dibujadas por egui, no escenas 3D interactivas ni ejercicios 2D. No se necesitan archivos externos, y no se incluye ningún recurso de otros juegos. El renderizado de mallas 3D real sigue pendiente.
 
 El directorio `assets/art/` incluye una escultura esférica sobre pedestal en formato OBJ/MTL, con geometría y materiales originales. Es un recurso decorativo que puede abrirse en un visor 3D; aún no está cargado por AIMC.
+
+## Selección múltiple y portadas animadas
+
+Las tarjetas completas alternan la selección, sin botones individuales. El borde y la línea inferior indican qué elementos están incluidos. El brillo sigue el cursor; la animación cambia únicamente la iluminación decorativa de la portada. La barra inferior abre una lista temporal ordenada con duración inicial de 40 segundos, ajuste general o individual, cambio de color de portada, velocidad de animación, reordenación y eliminación. La lista no ejecuta sesiones todavía. Las referencias multimedia se conservan únicamente en memoria: no se descargan, interpretan ni reproducen. Las preferencias de ánimo se encuentran en una sección plegable de Ajustes, con el prompt local existente; no hay conexión API ni mensajes automáticos aún. Los iconos laterales reservan un espacio independiente del texto. No se han añadido dependencias.
