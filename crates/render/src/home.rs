@@ -1,12 +1,13 @@
 use crate::{
     catalog::{paint_cover, thumbnail, Category, Exercise},
+    gallery::Gallery,
     theme,
 };
 use aimc_core::{
     streak::Streak, Preferences, DEFAULT_PROMPT, DEFAULT_SPEED, MAX_PROMPT_CHARS, MAX_SPEED,
     MIN_SPEED,
 };
-use egui::{Align, Color32, Context, Layout, Margin, RichText, Ui, Vec2};
+use egui::{Align, Color32, Context, Layout, Margin, RichText, Ui};
 
 const DEFAULT_DURATION: u32 = 40;
 
@@ -53,6 +54,7 @@ enum Page {
     History,
     Settings,
     Queue,
+    Gallery,
 }
 
 impl Page {
@@ -63,6 +65,7 @@ impl Page {
             Self::History => "Historial",
             Self::Settings => "Ajustes",
             Self::Queue => "Selección",
+            Self::Gallery => "Galería 3D",
         }
     }
 }
@@ -74,6 +77,7 @@ pub struct Home {
     category: Option<Category>,
     query: String,
     global_duration: u32,
+    gallery: Gallery,
 }
 
 impl Default for Home {
@@ -85,6 +89,7 @@ impl Default for Home {
             category: None,
             query: String::new(),
             global_duration: DEFAULT_DURATION,
+            gallery: Gallery::default(),
         }
     }
 }
@@ -162,6 +167,7 @@ impl Home {
                             Page::History => self.history(ui),
                             Page::Settings => save = Self::settings(ui, preferences),
                             Page::Queue => self.queue_page(ui),
+                            Page::Gallery => self.gallery_page(ui),
                         }
                     });
             });
@@ -193,6 +199,9 @@ impl Home {
     fn dashboard(&mut self, ui: &mut Ui, preferences: &Preferences, streak: Streak) {
         ui.label(RichText::new("Hola").size(32.0).strong());
         ui.label(theme::secondary("Tu espacio de coordinación visual"));
+        if ui.button("Explorar galería 3D").clicked() {
+            self.page = Page::Gallery;
+        }
         ui.add_space(8.0);
         theme::panel().show(ui, |ui| {
             let exercise = self
@@ -432,6 +441,13 @@ impl Home {
             .on_disabled_hover_text("La reproducción de sesiones aún no está disponible.");
     }
 
+    fn gallery_page(&mut self, ui: &mut Ui) {
+        if ui.button("Volver a Inicio").clicked() {
+            self.page = Page::Home;
+        }
+        self.gallery.show(ui);
+    }
+
     fn history(&mut self, ui: &mut Ui) {
         ui.label(RichText::new("Historial").size(32.0).strong());
         theme::panel().show(ui, |ui| {
@@ -652,7 +668,7 @@ fn draw_navigation_icon(
             line((0.0, 0.0), (0.0, -4.0));
             line((0.0, 0.0), (3.0, 2.0));
         }
-        Page::Queue | Page::Settings => {
+        Page::Queue | Page::Settings | Page::Gallery => {
             for (y, x) in [(-5.0, -3.0), (0.0, 3.0), (5.0, -1.0)] {
                 line((-8.0, y), (8.0, y));
                 painter.circle_filled(point(x, y), 2.5, color);
