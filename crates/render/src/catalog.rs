@@ -1,5 +1,5 @@
 use crate::theme;
-use egui::{pos2, vec2, Color32, Painter, Pos2, Sense, Shape, Stroke, Ui};
+use egui::{pos2, vec2, Color32, Painter, Pos2, Rect, Sense, Shape, Stroke, Ui};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Category {
@@ -80,8 +80,13 @@ impl Exercise {
 pub fn thumbnail(ui: &mut Ui, exercise: Exercise, height: f32) {
     let (rect, _) =
         ui.allocate_exact_size(vec2(ui.available_width().max(1.0), height), Sense::hover());
-    let painter = ui.painter_at(rect);
+    paint_cover(&ui.painter_at(rect), rect, exercise, theme::ACCENT, 0.0);
+}
+
+/// Decorative cover illustration, not an interactive scene.
+pub fn paint_cover(painter: &Painter, rect: Rect, exercise: Exercise, tint: Color32, light: f32) {
     painter.rect_filled(rect, theme::RADIUS, theme::ELEVATED);
+    let height = rect.height();
     let point = |x: f32, y: f32| pos2(rect.left() + rect.width() * x, rect.top() + height * y);
     let wall = Color32::from_rgb(28, 35, 30);
     let floor = Color32::from_rgb(38, 46, 40);
@@ -141,27 +146,23 @@ pub fn thumbnail(ui: &mut Ui, exercise: Exercise, height: f32) {
             vec2(radius * 0.85, radius * 0.20),
             Color32::from_black_alpha(85),
         ));
-        matte_sphere(&painter, center, radius);
+        matte_sphere(painter, center, radius, tint, light);
     }
 }
 
 /// Layered illustration of a matte sphere; the highlights are static.
-fn matte_sphere(painter: &Painter, center: Pos2, radius: f32) {
-    painter.circle_filled(center, radius, Color32::from_rgb(21, 64, 40));
+fn matte_sphere(painter: &Painter, center: Pos2, radius: f32, tint: Color32, light: f32) {
+    painter.circle_filled(center, radius, tint.gamma_multiply(0.28));
     for i in 0..16 {
         let t = i as f32 / 16.0;
-        let offset = vec2(-0.27, -0.30) * radius * t;
-        let shade = Color32::from_rgb(
-            (29.0 + 62.0 * t) as u8,
-            (91.0 + 82.0 * t) as u8,
-            (55.0 + 53.0 * t) as u8,
-        );
+        let offset = vec2(-0.27 + light * 0.16, -0.30) * radius * t;
+        let shade = tint.gamma_multiply(0.38 + 0.48 * t);
         painter.circle_filled(center + offset, radius * (0.96 - 0.60 * t), shade);
     }
     painter.circle_stroke(
         center,
         radius,
-        Stroke::new(0.7, Color32::from_rgb(67, 111, 82)),
+        Stroke::new(0.7, tint.gamma_multiply(0.55)),
     );
 }
 
