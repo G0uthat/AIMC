@@ -19,7 +19,7 @@ cargo test --workspace --locked
 cargo build --workspace --release --locked --target x86_64-pc-windows-msvc
 ```
 
-Conservar Cargo.lock después de validar. CI genera el lockfile si falta y guarda Cargo.lock y los fuentes formateados como artefacto aimc-bootstrap. Solo tras un CI exitoso de un push a main, un trabajo separado intenta confirmar estos archivos en Git, sin forzar el push. El empaquetado exige el lockfile confirmado en Git. Si el trabajo de persistencia falla, descargar el artefacto y confirmar los archivos manualmente. La compilación prevista produce aimc.exe y aimc-updater.exe.
+Cargo.lock ya está confirmado en Git. CI exige el lockfile y trabaja con permisos de lectura, sin modificar la rama. Actualizar el lockfile explícitamente cuando cambien las dependencias. La compilación prevista produce aimc.exe y aimc-updater.exe.
 
 ## Actualizaciones
 
@@ -39,13 +39,13 @@ Para verificar la escritura de registros sin abrir una ventana gráfica, ejecuta
 
 ## Interfaz visual (en revisión)
 
-Inicio y Ejercicios comparten una biblioteca de seis vistas previas con miniaturas vectoriales propias, búsqueda y filtros por categoría. La navegación Inicio, Ejercicios, Historial y Ajustes es funcional. La selección y duración de 30/60 s se mantienen durante la ejecución; no se inicia una partida todavía. Historial y progreso muestran estados vacíos sin estadísticas ficticias. Los ajustes locales de sensibilidad general, rachas y prompt conservan el guardado existente.
+Inicio y Ejercicios comparten una biblioteca de seis vistas previas con miniaturas vectoriales propias, búsqueda y filtros por categoría. La navegación Inicio, Ejercicios, Historial y Ajustes es funcional. La selección múltiple y duración individual (40 s por defecto) se mantienen durante la ejecución; no se inicia una partida todavía. Historial y progreso muestran estados vacíos sin estadísticas ficticias. Los ajustes locales de sensibilidad general, rachas y prompt conservan el guardado existente.
 
 La cuadrícula se adapta a una, dos o tres columnas según el espacio lógico disponible. La validación visual a 1280×720 y 1920×1080 con DPI de Windows de 100–150 % queda pendiente. No se incorporaron imágenes externas ni nuevas dependencias.
 
 ## Portadas volumétricas
 
-Las seis vistas previas utilizan ilustraciones originales con perspectiva arquitectónica, suelo, paredes, sombras y esferas mate. Son ilustraciones estáticas dibujadas por egui, no escenas 3D interactivas ni ejercicios 2D. No se necesitan archivos externos, y no se incluye ningún recurso de otros juegos. El renderizado de mallas 3D real sigue pendiente.
+Las seis vistas previas utilizan ilustraciones originales con perspectiva arquitectónica, suelo, paredes, sombras y esferas mate. Son ilustraciones estáticas dibujadas por egui, no escenas 3D interactivas ni ejercicios 2D. No se necesitan archivos externos, y no se incluye ningún recurso de otros juegos. El visor decorativo separado renderiza mallas 3D por software; las portadas siguen siendo ilustraciones.
 
 El directorio `assets/art/` incluye una escultura esférica sobre pedestal en formato OBJ/MTL, con geometría y materiales originales. Es un recurso decorativo que puede abrirse en un visor 3D; aún no está cargado por AIMC.
 
@@ -56,3 +56,21 @@ Las tarjetas completas alternan la selección, sin botones individuales. El bord
 ## Visor de entornos 3D
 
 Desde Inicio, «Explorar galería 3D» abre tres escenas originales de exposición: Galería esmeralda, Jardín geométrico y Pabellón. Las mallas se generan localmente, sin descargas ni dependencias nuevas. Un rasterizador por software con proyección ortográfica, iluminación por caras y búfer de profundidad produce una textura de 480 × 300 que egui presenta mediante su backend gráfico. Se actualiza al cambiar de escena o girar la vista exterior en pasos de 45°. No es un motor de juego ni un renderizador 3D GPU dedicado. Los modelos no incluyen simulaciones de combate. El flujo de partidas, importación multimedia y API sigue pendiente. El visor incluye una prueba de presupuesto geométrico y de producción de píxeles visibles; la ejecución y el rendimiento reales se deben verificar.
+
+## Auditoría de la base
+
+- `core`: lógica y preferencias sin dependencias gráficas ni de almacenamiento.
+- `platform`: configuración TOML, respaldo, escritura mediante archivo temporal y diagnóstico. Las configuraciones con versión superior a la admitida no se restauran ni sobrescriben mediante load/save; no hay bloqueo entre procesos concurrentes.
+- `render`: tema, navegación, biblioteca, cola temporal y visor decorativo sin operaciones de red ni archivos personales.
+- `app`: ventana, coordinación de preferencias y arranque del verificador.
+- `updater`: verificación semántica de versiones a petición del usuario, sin instalación automática.
+
+### Criterio de validación antes de fusionar
+
+1. CI del commit exacto: formato, Clippy, pruebas, compilación release, versiones coincidentes y diagnóstico.
+2. Prueba manual de Inicio, navegación, biblioteca, selección múltiple, edición de cola y conservación de preferencias tras reiniciar.
+3. Abrir las tres escenas, girar el visor y verificar imagen, resolución y rendimiento en un equipo real.
+4. Abrir el verificador desde AIMC y comprobar el estado sin publicaciones o conexión; probar ambos ejecutables juntos.
+5. Verificar interfaz a 1280×720 y 1920×1080, DPI 100–150 %.
+
+La aprobación de CI no sustituye las pruebas visuales ni valida la GPU. No hay motor de juego completo, historial real, reproducción multimedia ni API de ánimo conectada.
