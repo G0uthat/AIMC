@@ -87,12 +87,22 @@ pub fn thumbnail(ui: &mut Ui, exercise: Exercise, height: f32) {
     let floor = Color32::from_rgb(38, 46, 40);
     let edge = Stroke::new(0.8, Color32::from_rgb(54, 64, 57));
     painter.add(Shape::convex_polygon(
-        vec![point(0.0, 0.0), point(0.68, 0.0), point(0.68, 0.60), point(0.0, 0.82)],
+        vec![
+            point(0.0, 0.0),
+            point(0.68, 0.0),
+            point(0.68, 0.60),
+            point(0.0, 0.82),
+        ],
         wall,
         Stroke::NONE,
     ));
     painter.add(Shape::convex_polygon(
-        vec![point(0.68, 0.0), point(1.0, 0.16), point(1.0, 0.82), point(0.68, 0.60)],
+        vec![
+            point(0.68, 0.0),
+            point(1.0, 0.16),
+            point(1.0, 0.82),
+            point(0.68, 0.60),
+        ],
         Color32::from_rgb(21, 27, 23),
         Stroke::NONE,
     ));
