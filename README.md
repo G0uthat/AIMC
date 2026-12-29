@@ -36,3 +36,9 @@ eframe es un envoltorio temporal de egui/wgpu. Pendientes: integración directa 
 La aplicación intenta registrar el arranque, cierre y errores de ventana en `%APPDATA%/AIMC/logs/startup.log`, con alternativa en la carpeta temporal si no se puede escribir en APPDATA. El error también se muestra en la consola. No se escriben los prompts ni preferencias en este registro. La recuperación gráfica automática y un diálogo de error independiente siguen pendientes de implementación y validación.
 
 Para verificar la escritura de registros sin abrir una ventana gráfica, ejecutar `aimc.exe --diagnostics` desde PowerShell. Este modo no verifica la GPU y no usa la red.
+
+## Interfaz visual (en revisión)
+
+Inicio y Ejercicios comparten una biblioteca de seis vistas previas con miniaturas vectoriales propias, búsqueda y filtros por categoría. La navegación Inicio, Ejercicios, Historial y Ajustes es funcional. La selección y duración de 30/60 s se mantienen durante la ejecución; no se inicia una partida todavía. Historial y progreso muestran estados vacíos sin estadísticas ficticias. Los ajustes locales de sensibilidad general, rachas y prompt conservan el guardado existente.
+
+La cuadrícula se adapta a una, dos o tres columnas según el espacio lógico disponible. La validación visual a 1280×720 y 1920×1080 con DPI de Windows de 100–150 % queda pendiente. No se incorporaron imágenes externas ni nuevas dependencias.
