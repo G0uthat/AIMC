@@ -82,3 +82,7 @@ El visor incorpora una cuarta exposición, «Escultura OBJ», que carga directam
 ## Accesibilidad: movimiento reducido
 
 En Ajustes, «Reducir movimiento» desactiva el brillo que sigue al cursor y la animación decorativa de las portadas, también en la lista de selección. La selección y el borde estático de foco/hover se mantienen. La velocidad de animación se deshabilita mientras se reduce movimiento. Guardar preferencias conserva esta opción en config.toml (esquema 3); los esquemas 1 y 2 se leen con el valor predeterminado desactivado, y se conserva la protección de versiones futuras. No altera los tiempos de actividad ni añade dependencias. El alcance no incluye todas las animaciones internas de egui.
+
+## Preferencias gráficas persistentes
+
+Los perfiles Baja (320 × 200), Media (480 × 300) y Alta (720 × 450) del visor están disponibles también en Ajustes. La configuración TOML versión 4 conserva la calidad junto con movimiento reducido. En Ajustes se guarda con «Guardar preferencias»; en el visor, cambiar la calidad solicita el guardado mediante el flujo existente. Las versiones 1–3 siguen siendo compatibles; una clave de calidad desconocida usa Media sin descartar el resto de las preferencias. El visor invalida su textura cuando cambia el perfil, incluso desde Ajustes. El render sigue siendo por software, sin dependencias nuevas. Se incluyen pruebas de claves, persistencia y migración.
