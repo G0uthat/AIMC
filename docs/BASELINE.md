@@ -27,22 +27,31 @@ Ejecución [52510138557](https://github.com/G0uthat/AIMC/actions/runs/5251013855
 | --diagnostics | Aprobada; escritura de registro comprobada, GPU no comprobada |
 | Artefacto | 18140296543; ZIP de 8 928 401 bytes |
 
-El tamaño del ZIP incluye ambos ejecutables y no equivale al tamaño individual de aimc.exe. El tamaño de 9,7 MB mencionado en el documento de requisitos es una estimación previa no verificada para este artefacto. Los tiempos de compilación en CI no equivalen a tiempos de arranque de la aplicación.
+El tamaño del ZIP incluye ambos ejecutables y no equivale al tamaño individual de aimc.exe. El tamaño individual se verificó posteriormente en el artefacto del PR #7, como se indica abajo. Los tiempos de compilación en CI no equivalen a tiempos de arranque de la aplicación.
 
 [Artefacto Windows de referencia](https://github.com/G0uthat/AIMC/actions/runs/52510138557/artifacts/18140296543)
 
-## Mediciones pendientes en un PC Windows físico
+## Validación de integración y tamaño
+
+El commit `564724bf7f69f15f06300e4f144d0f027f4c596b` del PR #7 superó todas las comprobaciones de [Windows CI #32](https://github.com/G0uthat/AIMC/actions/runs/52514480456). El artefacto 18142715624 se inspeccionó sin ejecutar los binarios: ZIP de 8 928 403 bytes, CRC sin errores, SHA-256 coincidente con GitHub.
+
+| Archivo | Tamaño (bytes) |
+| --- | ---: |
+| aimc.exe | 9 736 192 |
+| aimc-updater.exe | 10 633 728 |
+
+## Mediciones en Windows físico
 
 | Métrica | Resultado |
 | --- | --- |
-| Tamaño individual de aimc.exe (bytes) | Pendiente |
+| Tamaño individual de aimc.exe (bytes) | 9 736 192 (artefacto del PR #7) |
 | Tiempo de arranque hasta ventana visible (ms) | Pendiente |
-| RAM en reposo (MiB) | Pendiente |
-| CPU en reposo (%) | Pendiente |
+| RAM en reposo | 244,2 MB mostrados por Administrador de tareas, observación puntual |
+| CPU en reposo (%) | 0,1 %, observación puntual |
 | GPU, controlador y backend efectivo | Pendiente |
 | Pruebas visuales a 1280×720 y 1920×1080, DPI 100 % y 150 % | Pendiente |
 
-No se dispone de mediciones de un PC físico para esta revisión. No se declaran mejoras de rendimiento.
+El 29 de diciembre de 2026 el usuario aportó una captura del Administrador de tareas de su equipo Windows. La fila aimc muestra CPU 0,1 %, memoria 244,2 MB, disco 0 MB/s y red 0 Mbps. Se registra la unidad tal como aparece en pantalla; no se conoce la versión exacta del binario, la duración de la observación ni la configuración de hardware. No equivale al muestreo de 60 segundos ni a una media. Las demás pruebas físicas siguen pendientes. No se declaran mejoras de rendimiento.
 
 ### Protocolo reproducible
 
@@ -52,7 +61,7 @@ Extraer ambos ejecutables en una carpeta local, registrar versión y commit del 
 
 - [x] Compilación de referencia Windows y pruebas aprobadas.
 - [x] Comparación de ramas y registro de la línea base disponible.
-- [ ] PR de integración validado contra main.
+- [x] CI de integración aprobado para el commit 564724b (antes de esta actualización documental).
 - [ ] Mediciones de hardware real.
 - [ ] Integración en main confirmada y CI posterior aprobado.
 
