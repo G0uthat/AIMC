@@ -46,3 +46,5 @@ La cuadrícula se adapta a una, dos o tres columnas según el espacio lógico di
 ## Portadas volumétricas
 
 Las seis vistas previas utilizan ilustraciones originales con perspectiva arquitectónica, suelo, paredes, sombras y esferas mate. Son ilustraciones estáticas dibujadas por egui, no escenas 3D interactivas ni ejercicios 2D. No se necesitan archivos externos, y no se incluye ningún recurso de otros juegos. El renderizado de mallas 3D real sigue pendiente.
+
+El directorio `assets/art/` incluye una escultura esférica sobre pedestal en formato OBJ/MTL, con geometría y materiales originales. Es un recurso decorativo que puede abrirse en un visor 3D; aún no está cargado por AIMC.
