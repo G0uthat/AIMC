@@ -269,7 +269,9 @@ impl Home {
 
     fn library(&mut self, ui: &mut Ui) {
         ui.label(RichText::new("Ejercicios").size(32.0).strong());
-        ui.label(theme::secondary("Haz clic en las tarjetas para añadirlas o quitarlas."));
+        ui.label(theme::secondary(
+            "Haz clic en las tarjetas para añadirlas o quitarlas.",
+        ));
         ui.add(
             egui::TextEdit::singleline(&mut self.query)
                 .hint_text("Buscar por nombre o categoría")
@@ -322,7 +324,11 @@ impl Home {
     }
 
     fn queue_page(&mut self, ui: &mut Ui) {
-        ui.label(RichText::new("Ejercicios seleccionados").size(32.0).strong());
+        ui.label(
+            RichText::new("Ejercicios seleccionados")
+                .size(32.0)
+                .strong(),
+        );
         ui.label(theme::secondary(&format!(
             "{} elementos · {} s en total",
             self.queue.len(),
@@ -333,7 +339,11 @@ impl Home {
                 self.page = Page::Exercises;
             }
             ui.label("Duración general");
-            ui.add(egui::DragValue::new(&mut self.global_duration).range(1..=600).suffix(" s"));
+            ui.add(
+                egui::DragValue::new(&mut self.global_duration)
+                    .range(1..=600)
+                    .suffix(" s"),
+            );
             if ui.button("Aplicar a todos").clicked() {
                 for entry in &mut self.queue {
                     entry.seconds = self.global_duration;
@@ -353,10 +363,8 @@ impl Home {
             ui.push_id(index, |ui| {
                 theme::panel().show(ui, |ui| {
                     ui.horizontal_wrapped(|ui| {
-                        let (rect, response) = ui.allocate_exact_size(
-                            egui::vec2(112.0, 72.0),
-                            egui::Sense::click(),
-                        );
+                        let (rect, response) =
+                            ui.allocate_exact_size(egui::vec2(112.0, 72.0), egui::Sense::click());
                         let light = preview_light(ui, response.hovered(), entry.preview_speed);
                         paint_cover(
                             &ui.painter_at(rect),
@@ -388,7 +396,11 @@ impl Home {
                         ui.separator();
                         ui.horizontal_wrapped(|ui| {
                             ui.label("Duración");
-                            ui.add(egui::DragValue::new(&mut entry.seconds).range(1..=600).suffix(" s"));
+                            ui.add(
+                                egui::DragValue::new(&mut entry.seconds)
+                                    .range(1..=600)
+                                    .suffix(" s"),
+                            );
                             ui.label("Color de portada");
                             ui.color_edit_button_srgba(&mut entry.tint);
                         });
@@ -527,30 +539,19 @@ fn preview_light(ui: &Ui, hovered: bool, speed: f32) -> f32 {
     if !hovered {
         return 0.0;
     }
-    ui.ctx().request_repaint_after(std::time::Duration::from_millis(32));
+    ui.ctx()
+        .request_repaint_after(std::time::Duration::from_millis(32));
     (ui.input(|input| input.time) as f32 * speed * 1.5).sin()
 }
 
 fn library_card(ui: &mut Ui, exercise: Exercise, selected: bool) -> bool {
     let width = ui.available_width().max(1.0);
-    let (rect, response) = ui.allocate_exact_size(
-        egui::vec2(width, 190.0),
-        egui::Sense::click(),
-    );
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 190.0), egui::Sense::click());
     let painter = ui.painter_at(rect);
-    let hover = ui.ctx().animate_bool(response.id.with("hover"), response.hovered());
+    let hover = ui
+        .ctx()
+        .animate_bool(response.id.with("hover"), response.hovered());
     painter.rect_filled(rect, theme::RADIUS, theme::SURFACE);
-    if hover > 0.0 {
-        let center = response.hover_pos().unwrap_or(rect.center());
-        for i in (1..=8).rev() {
-            let radius = i as f32 * 12.0;
-            painter.circle_filled(
-                center,
-                radius,
-                Color32::from_rgba_unmultiplied(47, 191, 113, (3.0 * hover) as u8),
-            );
-        }
-    }
     let cover = egui::Rect::from_min_max(
         rect.min + egui::vec2(10.0, 10.0),
         egui::pos2(rect.right() - 10.0, rect.top() + 114.0),
@@ -562,6 +563,17 @@ fn library_card(ui: &mut Ui, exercise: Exercise, selected: bool) -> bool {
         theme::ACCENT,
         preview_light(ui, response.hovered(), 1.0),
     );
+    if hover > 0.0 {
+        let center = response.hover_pos().unwrap_or(rect.center());
+        for i in (1..=8).rev() {
+            let radius = i as f32 * 12.0;
+            painter.circle_filled(
+                center,
+                radius,
+                Color32::from_rgba_unmultiplied(47, 191, 113, (3.0 * hover) as u8),
+            );
+        }
+    }
     let left = rect.left() + 12.0;
     painter.text(
         egui::pos2(left, rect.top() + 125.0),
@@ -587,11 +599,22 @@ fn library_card(ui: &mut Ui, exercise: Exercise, selected: bool) -> bool {
     painter.rect_stroke(
         rect,
         theme::RADIUS,
-        egui::Stroke::new(1.0, if selected { theme::ACCENT } else { theme::BORDER }),
+        egui::Stroke::new(
+            1.0,
+            if selected {
+                theme::ACCENT
+            } else {
+                theme::BORDER
+            },
+        ),
         egui::StrokeKind::Inside,
     );
     response
-        .on_hover_text(if selected { "Quitar de la selección" } else { "Añadir a la selección" })
+        .on_hover_text(if selected {
+            "Quitar de la selección"
+        } else {
+            "Añadir a la selección"
+        })
         .clicked()
 }
 
