@@ -78,3 +78,7 @@ La aprobación de CI no sustituye las pruebas visuales ni valida la GPU. No hay 
 ## Importación de arte integrado
 
 El visor incorpora una cuarta exposición, «Escultura OBJ», que carga directamente los archivos originales `assets/art/gallery.obj` y `gallery.mtl` incluidos en el ejecutable. Se admiten posiciones, caras de tres o cuatro vértices, índices positivos y colores difusos Kd del material. El lector rechaza índices inválidos, valores no finitos y geometría fuera del presupuesto. No abre rutas externas ni descarga recursos; no es todavía un importador GLB/GLTF general. El visor sigue usando el rasterizador por software con textura en caché. Las pruebas verifican el modelo original, la triangulación, entradas incorrectas y la producción de píxeles visibles.
+
+## Accesibilidad: movimiento reducido
+
+En Ajustes, «Reducir movimiento» desactiva el brillo que sigue al cursor y la animación decorativa de las portadas, también en la lista de selección. La selección y el borde estático de foco/hover se mantienen. La velocidad de animación se deshabilita mientras se reduce movimiento. Guardar preferencias conserva esta opción en config.toml (esquema 3); los esquemas 1 y 2 se leen con el valor predeterminado desactivado, y se conserva la protección de versiones futuras. No altera los tiempos de actividad ni añade dependencias. El alcance no incluye todas las animaciones internas de egui.
