@@ -42,3 +42,7 @@ Para verificar la escritura de registros sin abrir una ventana gráfica, ejecuta
 Inicio y Ejercicios comparten una biblioteca de seis vistas previas con miniaturas vectoriales propias, búsqueda y filtros por categoría. La navegación Inicio, Ejercicios, Historial y Ajustes es funcional. La selección y duración de 30/60 s se mantienen durante la ejecución; no se inicia una partida todavía. Historial y progreso muestran estados vacíos sin estadísticas ficticias. Los ajustes locales de sensibilidad general, rachas y prompt conservan el guardado existente.
 
 La cuadrícula se adapta a una, dos o tres columnas según el espacio lógico disponible. La validación visual a 1280×720 y 1920×1080 con DPI de Windows de 100–150 % queda pendiente. No se incorporaron imágenes externas ni nuevas dependencias.
+
+## Portadas volumétricas
+
+Las seis vistas previas utilizan ilustraciones originales con perspectiva arquitectónica, suelo, paredes, sombras y esferas mate. Son ilustraciones estáticas dibujadas por egui, no escenas 3D interactivas ni ejercicios 2D. No se necesitan archivos externos, y no se incluye ningún recurso de otros juegos. El renderizado de mallas 3D real sigue pendiente.
