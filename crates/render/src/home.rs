@@ -98,26 +98,8 @@ impl Home {
                     }
                 });
                 ui.add_space(24.0);
-                for (page, short) in [
-                    (Page::Home, "I"),
-                    (Page::Exercises, "E"),
-                    (Page::History, "H"),
-                    (Page::Settings, "A"),
-                ] {
-                    let active = self.page == page;
-                    let label = if collapsed { short } else { page.label() };
-                    let button = egui::Button::new(RichText::new(label).color(if active {
-                        theme::ACCENT
-                    } else {
-                        theme::TEXT
-                    }))
-                    .fill(if active {
-                        theme::ELEVATED
-                    } else {
-                        theme::SURFACE
-                    })
-                    .min_size(Vec2::new(ui.available_width(), 40.0));
-                    if ui.add(button).on_hover_text(page.label()).clicked() {
+                for page in [Page::Home, Page::Exercises, Page::History, Page::Settings] {
+                    if navigation_button(ui, page, self.page == page, collapsed) {
                         self.page = page;
                     }
                 }
@@ -355,5 +337,87 @@ impl Home {
         ));
         ui.add_space(16.0);
         ui.add(theme::primary("Guardar preferencias")).clicked()
+    }
+}
+
+fn navigation_button(ui: &mut Ui, page: Page, active: bool, collapsed: bool) -> bool {
+    let label = if collapsed { "" } else { page.label() };
+    let button = egui::Button::new(RichText::new(label).color(if active {
+        theme::ACCENT
+    } else {
+        theme::TEXT
+    }))
+    .fill(if active {
+        theme::ELEVATED
+    } else {
+        theme::SURFACE
+    })
+    .min_size(Vec2::new(ui.available_width(), 40.0));
+    let response = ui.add(button).on_hover_text(page.label());
+    let rect = response.rect;
+    let x = if collapsed {
+        rect.center().x
+    } else {
+        rect.left() + 20.0
+    };
+    let center = egui::pos2(x, rect.center().y);
+    let color = if active {
+        theme::ACCENT
+    } else {
+        theme::MUTED
+    };
+    draw_navigation_icon(ui.painter(), page, center, color);
+    if active {
+        ui.painter().line_segment(
+            [
+                egui::pos2(rect.left() + 3.0, rect.top() + 8.0),
+                egui::pos2(rect.left() + 3.0, rect.bottom() - 8.0),
+            ],
+            egui::Stroke::new(2.0, theme::ACCENT),
+        );
+    }
+    response.clicked()
+}
+
+fn draw_navigation_icon(
+    painter: &egui::Painter,
+    page: Page,
+    center: egui::Pos2,
+    color: egui::Color32,
+) {
+    let point = |x: f32, y: f32| center + egui::vec2(x, y);
+    let stroke = egui::Stroke::new(1.5, color);
+    let line = |a: (f32, f32), b: (f32, f32)| {
+        painter.line_segment([point(a.0, a.1), point(b.0, b.1)], stroke);
+    };
+    match page {
+        Page::Home => {
+            line((-8.0, -1.0), (0.0, -8.0));
+            line((0.0, -8.0), (8.0, -1.0));
+            line((-6.0, -2.0), (-6.0, 7.0));
+            line((6.0, -2.0), (6.0, 7.0));
+            line((-6.0, 7.0), (6.0, 7.0));
+        }
+        Page::Exercises => {
+            for x in [-6.0, 2.0] {
+                for y in [-6.0, 2.0] {
+                    line((x, y), (x + 4.0, y));
+                    line((x + 4.0, y), (x + 4.0, y + 4.0));
+                    line((x + 4.0, y + 4.0), (x, y + 4.0));
+                    line((x, y + 4.0), (x, y));
+                }
+            }
+        }
+        Page::History => {
+            painter.circle_stroke(center, 7.0, stroke);
+            line((0.0, 0.0), (0.0, -4.0));
+            line((0.0, 0.0), (3.0, 2.0));
+        }
+        Page::Settings => {
+            for (y, x) in [(-5.0, -3.0), (0.0, 3.0), (5.0, -1.0)] {
+                line((-8.0, y), (8.0, y));
+                painter.circle_filled(point(x, y), 2.5, color);
+            }
+        }
     }
 }
