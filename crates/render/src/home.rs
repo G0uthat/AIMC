@@ -174,6 +174,9 @@ impl Home {
                         }
                     });
             });
+        if self.page != Page::Gallery {
+            self.gallery.pause_preview();
+        }
         save
     }
 
@@ -454,7 +457,11 @@ impl Home {
         if ui.button("Volver a Inicio").clicked() {
             self.page = Page::Home;
         }
-        self.gallery.show(ui, &mut preferences.gallery_quality)
+        self.gallery.show(
+            ui,
+            &mut preferences.gallery_quality,
+            preferences.reduced_motion,
+        )
     }
 
     fn history(&mut self, ui: &mut Ui) {
