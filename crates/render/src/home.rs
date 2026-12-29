@@ -1,14 +1,53 @@
-use crate::theme;
+use crate::{
+    catalog::{thumbnail, Category, Exercise},
+    theme,
+};
 use aimc_core::{
     streak::Streak, Preferences, DEFAULT_PROMPT, DEFAULT_SPEED, MAX_PROMPT_CHARS, MAX_SPEED,
     MIN_SPEED,
 };
-use egui::{Align, Context, Layout, Margin, RichText, Vec2};
+use egui::{Align, Context, Layout, Margin, RichText, Ui, Vec2};
 
-#[derive(Default)]
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+enum Page {
+    #[default]
+    Home,
+    Exercises,
+    History,
+    Settings,
+}
+
+impl Page {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Home => "Inicio",
+            Self::Exercises => "Ejercicios",
+            Self::History => "Historial",
+            Self::Settings => "Ajustes",
+        }
+    }
+}
+
 pub struct Home {
     collapsed: bool,
-    message: Option<String>,
+    page: Page,
+    selected: Option<Exercise>,
+    category: Option<Category>,
+    query: String,
+    duration: u32,
+}
+
+impl Default for Home {
+    fn default() -> Self {
+        Self {
+            collapsed: false,
+            page: Page::Home,
+            selected: None,
+            category: None,
+            query: String::new(),
+            duration: 60,
+        }
+    }
 }
 
 impl Home {
@@ -29,18 +68,7 @@ impl Home {
                     .fill(theme::SURFACE)
                     .inner_margin(Margin::symmetric(16, 8)),
             )
-            .show(ctx, |ui| {
-                ui.horizontal_centered(|ui| {
-                    ui.vertical(|ui| {
-                        ui.label(theme::secondary("Último ejercicio"));
-                        ui.label("Sin sesiones");
-                    });
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        ui.add_enabled(false, theme::primary("Jugar"));
-                        ui.label(theme::secondary("60 s"));
-                    });
-                });
-            });
+            .show(ctx, |ui| self.bottom(ui));
         egui::SidePanel::left("navigation")
             .resizable(false)
             .exact_width(if collapsed {
@@ -56,98 +84,250 @@ impl Home {
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     if ui
-                        .button(if collapsed { ">" } else { "<" })
+                        .add_enabled(!compact, egui::Button::new(if collapsed { ">" } else { "<" }))
                         .on_hover_text("Contraer o expandir")
                         .clicked()
-                        && !compact
                     {
                         self.collapsed = !self.collapsed;
                     }
                     if !collapsed {
-                        ui.label(RichText::new("AIMC").strong().size(20.0));
+                        ui.label(RichText::new("AIMC").strong().size(22.0));
                     }
                 });
-                ui.add_space(16.0);
-                for (name, short, active) in [
-                    ("Inicio", "I", true),
-                    ("Ejercicios", "E", false),
-                    ("Historial", "H", false),
-                    ("Ajustes", "A", false),
+                ui.add_space(24.0);
+                for (page, short) in [
+                    (Page::Home, "I"),
+                    (Page::Exercises, "E"),
+                    (Page::History, "H"),
+                    (Page::Settings, "A"),
                 ] {
-                    let label = if collapsed { short } else { name };
+                    let active = self.page == page;
+                    let label = if collapsed { short } else { page.label() };
                     let button = egui::Button::new(RichText::new(label).color(if active {
                         theme::ACCENT
                     } else {
                         theme::TEXT
                     }))
-                    .fill(if active {
-                        theme::ELEVATED
-                    } else {
-                        theme::SURFACE
-                    })
-                    .min_size(Vec2::new(ui.available_width(), 32.0));
-                    if ui.add(button).on_hover_text(name).clicked() && !active {
-                        self.message = Some(format!("{name}: disponible en una fase posterior."));
+                    .fill(if active { theme::ELEVATED } else { theme::SURFACE })
+                    .min_size(Vec2::new(ui.available_width(), 40.0));
+                    if ui.add(button).on_hover_text(page.label()).clicked() {
+                        self.page = page;
                     }
                 }
             });
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(theme::BG).inner_margin(Margin::same(16)))
+            .frame(
+                egui::Frame::new()
+                    .fill(theme::BG)
+                    .inner_margin(Margin::same(24)),
+            )
             .show(ctx, |ui| {
-                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                    ui.heading("Hola");
-                    ui.label(theme::secondary("Inicio"));
-                    if let Some(notice) = notice { ui.label(RichText::new(notice).color(theme::ERROR)); }
-                    if let Some(message) = &self.message { ui.label(theme::secondary(message)); }
-                    ui.add_space(theme::GAP);
-                    theme::panel().show(ui, |ui| {
-                        ui.set_min_width(ui.available_width());
-                        ui.heading("Continuar entrenando");
-                        ui.label("Aún no tienes sesiones.");
-                        if ui.add(theme::primary("Ir a Ejercicios")).clicked() {
-                            self.message = Some("El catálogo se incorporará en su fase de desarrollo.".into());
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        if let Some(notice) = notice {
+                            ui.label(RichText::new(notice).color(theme::ERROR));
+                        }
+                        match self.page {
+                            Page::Home => self.dashboard(ui, preferences, streak),
+                            Page::Exercises => self.library(ui),
+                            Page::History => self.history(ui),
+                            Page::Settings => save = Self::settings(ui, preferences),
                         }
                     });
-                    ui.add_space(theme::GAP);
-                    ui.heading("Ejercicios recientes");
-                    ui.label(theme::secondary("No hay ejercicios recientes."));
-                    ui.separator();
-                    ui.heading("Progreso de la semana");
-                    ui.label(theme::secondary("Aún no hay actividad esta semana."));
-                    ui.separator();
-                    if preferences.show_streak {
-                        ui.heading("Racha de actividad");
-                        ui.horizontal_wrapped(|ui| {
-                            ui.label(RichText::new(format!("{} días", streak.current)).strong().size(24.0));
-                            ui.label(theme::secondary(&format!("Mejor racha: {} días", streak.best)));
-                        });
-                        ui.label(theme::secondary("Un día cuenta una sola vez. Descansar también está bien."));
-                        ui.separator();
-                    }
-                    ui.heading("Sensibilidad");
-                    ui.label(theme::secondary("Preferencia local de velocidad de control. No modifica Windows ni otros juegos."));
-                    ui.add(egui::Slider::new(&mut preferences.pointer_speed, MIN_SPEED..=MAX_SPEED).fixed_decimals(2).text("Multiplicador"));
-                    ui.horizontal_wrapped(|ui| {
-                        if ui.add(theme::primary("Guardar")).clicked() { save = true; }
-                        if ui.button("Restablecer").clicked() { preferences.pointer_speed = DEFAULT_SPEED; }
-                    });
-                    ui.label(theme::secondary("El valor se guarda; los ejercicios interactivos aún no están habilitados."));
-                    ui.separator();
-                    ui.heading("Preferencias de ánimo");
-                    ui.checkbox(&mut preferences.show_streak, "Mostrar racha en Inicio");
-                    ui.label(theme::secondary("Prompt personal: describe el tono que prefieres. No incluyas datos privados."));
-                    ui.add(egui::TextEdit::multiline(&mut preferences.encouragement_prompt)
-                        .desired_rows(3).desired_width(f32::INFINITY).char_limit(MAX_PROMPT_CHARS));
-                    ui.label(theme::secondary(&format!("{} / {} caracteres", preferences.encouragement_prompt.chars().count(), MAX_PROMPT_CHARS)));
-                    ui.horizontal_wrapped(|ui| {
-                        if ui.add(theme::primary("Guardar preferencias")).clicked() { save = true; }
-                        if ui.button("Restablecer prompt").clicked() {
-                            preferences.encouragement_prompt = DEFAULT_PROMPT.into();
-                        }
-                    });
-                    ui.label(theme::secondary("El prompt solo se guarda localmente. La API y el historial de sesiones aún no están conectados."));
-                });
             });
         save
+    }
+
+    fn bottom(&mut self, ui: &mut Ui) {
+        ui.horizontal_centered(|ui| {
+            ui.vertical(|ui| {
+                ui.label(theme::secondary("Ejercicio seleccionado"));
+                ui.label(self.selected.map_or("Ninguno", Exercise::name));
+            });
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if self.selected.is_some() {
+                    ui.add_enabled(false, theme::primary("Jugar"))
+                        .on_disabled_hover_text("El catálogo es una vista previa.");
+                    ui.selectable_value(&mut self.duration, 60, "60 s");
+                    ui.selectable_value(&mut self.duration, 30, "30 s");
+                } else if ui.add(theme::primary("Explorar")).clicked() {
+                    self.page = Page::Exercises;
+                }
+            });
+        });
+    }
+
+    fn dashboard(&mut self, ui: &mut Ui, preferences: &Preferences, streak: Streak) {
+        ui.label(RichText::new("Hola").size(32.0).strong());
+        ui.label(theme::secondary("Tu espacio de coordinación visual"));
+        ui.add_space(8.0);
+        theme::panel().show(ui, |ui| {
+            let exercise = self.selected.unwrap_or(Exercise::Gridshot);
+            if ui.available_width() > 520.0 {
+                ui.columns(2, |columns| {
+                    self.hero_text(&mut columns[0], exercise);
+                    thumbnail(&mut columns[1], exercise, 152.0);
+                });
+            } else {
+                thumbnail(ui, exercise, 112.0);
+                self.hero_text(ui, exercise);
+            }
+        });
+        ui.add_space(16.0);
+        ui.horizontal(|ui| {
+            ui.heading("Explora los ejercicios");
+            if ui.button("Ver todos").clicked() {
+                self.page = Page::Exercises;
+            }
+        });
+        self.cards(ui, &Exercise::ALL[..3]);
+        ui.add_space(16.0);
+        ui.heading("Ejercicios recientes");
+        ui.label(theme::secondary("Todavía no hay sesiones completadas."));
+        ui.separator();
+        ui.heading("Progreso semanal");
+        ui.label(theme::secondary("Sin actividad registrada esta semana."));
+        let (rect, _) = ui.allocate_exact_size(
+            egui::vec2(ui.available_width().max(1.0), 42.0),
+            egui::Sense::hover(),
+        );
+        let width = rect.width() / 7.0;
+        for i in 0..7 {
+            let left = rect.left() + i as f32 * width;
+            let day = egui::Rect::from_min_max(
+                egui::pos2(left + width * 0.12, rect.top() + 8.0),
+                egui::pos2(left + width * 0.88, rect.bottom()),
+            );
+            ui.painter().rect_filled(day, 4, theme::ELEVATED);
+        }
+        ui.label(theme::secondary("7 días · sin datos todavía"));
+        if preferences.show_streak {
+            ui.add_space(16.0);
+            theme::panel().show(ui, |ui| {
+                ui.label(theme::secondary("Racha de actividad"));
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(RichText::new(format!("{} días", streak.current)).size(26.0).strong());
+                    ui.label(theme::secondary(&format!("Récord: {} días", streak.best)));
+                });
+                ui.label(theme::secondary("Descansar también forma parte del progreso."));
+            });
+        }
+    }
+
+    fn hero_text(&mut self, ui: &mut Ui, exercise: Exercise) {
+        ui.label(theme::secondary("Continuar entrenando"));
+        ui.label(RichText::new(exercise.name()).size(30.0).strong());
+        ui.label(theme::secondary(exercise.description()));
+        ui.label(theme::secondary("Mejor marca: sin datos"));
+        ui.add_space(8.0);
+        if ui.add(theme::primary("Explorar ejercicios")).clicked() {
+            self.page = Page::Exercises;
+        }
+    }
+
+    fn library(&mut self, ui: &mut Ui) {
+        ui.label(RichText::new("Ejercicios").size(32.0).strong());
+        ui.label(theme::secondary("Biblioteca de vistas previas"));
+        ui.add(
+            egui::TextEdit::singleline(&mut self.query)
+                .hint_text("Buscar por nombre o categoría")
+                .desired_width(320.0),
+        );
+        ui.horizontal_wrapped(|ui| {
+            ui.selectable_value(&mut self.category, None, "Todos");
+            for category in [Category::Selection, Category::Movement, Category::Patterns] {
+                ui.selectable_value(&mut self.category, Some(category), category.label());
+            }
+        });
+        ui.add_space(8.0);
+        let matching: Vec<_> = Exercise::ALL
+            .into_iter()
+            .filter(|exercise| exercise.matches(self.category, &self.query))
+            .collect();
+        if matching.is_empty() {
+            ui.label("No se encontraron ejercicios.");
+            if ui.button("Limpiar filtros").clicked() {
+                self.query.clear();
+                self.category = None;
+            }
+        } else {
+            self.cards(ui, &matching);
+        }
+        ui.label(theme::secondary("Los ejercicios todavía no están disponibles para jugar."));
+    }
+
+    fn cards(&mut self, ui: &mut Ui, exercises: &[Exercise]) {
+        let columns = if ui.available_width() >= 700.0 {
+            3
+        } else if ui.available_width() >= 430.0 {
+            2
+        } else {
+            1
+        };
+        for group in exercises.chunks(columns) {
+            ui.columns(columns, |uis| {
+                for (column, exercise) in uis.iter_mut().zip(group.iter().copied()) {
+                    theme::panel().show(column, |ui| {
+                        thumbnail(ui, exercise, 100.0);
+                        ui.label(RichText::new(exercise.name()).strong().size(18.0));
+                        ui.label(theme::secondary(exercise.category().label()));
+                        ui.label(theme::secondary("Mejor marca: sin datos"));
+                        if ui.selectable_label(self.selected == Some(exercise), "Seleccionar").clicked() {
+                            self.selected = Some(exercise);
+                        }
+                    });
+                }
+            });
+            ui.add_space(8.0);
+        }
+    }
+
+    fn history(&mut self, ui: &mut Ui) {
+        ui.label(RichText::new("Historial").size(32.0).strong());
+        theme::panel().show(ui, |ui| {
+            ui.heading("Sin sesiones");
+            ui.label(theme::secondary("Las sesiones completadas aparecerán aquí."));
+            if ui.add(theme::primary("Explorar ejercicios")).clicked() {
+                self.page = Page::Exercises;
+            }
+        });
+    }
+
+    fn settings(ui: &mut Ui, preferences: &mut Preferences) -> bool {
+        ui.label(RichText::new("Ajustes").size(32.0).strong());
+        ui.heading("Control");
+        ui.label(theme::secondary("Preferencia local; no modifica otros juegos."));
+        ui.add(
+            egui::Slider::new(&mut preferences.pointer_speed, MIN_SPEED..=MAX_SPEED)
+                .fixed_decimals(2)
+                .text("Multiplicador"),
+        );
+        if ui.button("Restablecer").clicked() {
+            preferences.pointer_speed = DEFAULT_SPEED;
+        }
+        ui.separator();
+        ui.heading("Actividad");
+        ui.checkbox(&mut preferences.show_streak, "Mostrar racha en Inicio");
+        ui.separator();
+        ui.heading("Preferencias de ánimo");
+        ui.label(theme::secondary("Prompt local. No incluyas datos privados."));
+        ui.add(
+            egui::TextEdit::multiline(&mut preferences.encouragement_prompt)
+                .desired_rows(3)
+                .desired_width(f32::INFINITY)
+                .char_limit(MAX_PROMPT_CHARS),
+        );
+        ui.label(theme::secondary(&format!(
+            "{} / {} caracteres",
+            preferences.encouragement_prompt.chars().count(),
+            MAX_PROMPT_CHARS
+        )));
+        if ui.button("Restablecer prompt").clicked() {
+            preferences.encouragement_prompt = DEFAULT_PROMPT.into();
+        }
+        ui.label(theme::secondary("La conexión con IA todavía no está habilitada."));
+        ui.add_space(16.0);
+        ui.add(theme::primary("Guardar preferencias")).clicked()
     }
 }
