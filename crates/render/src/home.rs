@@ -78,6 +78,7 @@ pub struct Home {
     query: String,
     global_duration: u32,
     gallery: Gallery,
+    reduced_motion: bool,
 }
 
 impl Default for Home {
@@ -90,6 +91,7 @@ impl Default for Home {
             query: String::new(),
             global_duration: DEFAULT_DURATION,
             gallery: Gallery::default(),
+            reduced_motion: false,
         }
     }
 }
@@ -102,6 +104,7 @@ impl Home {
         notice: Option<&str>,
         streak: Streak,
     ) -> bool {
+        self.reduced_motion = preferences.reduced_motion;
         let compact = ctx.screen_rect().width() < theme::BREAKPOINT;
         let collapsed = compact || self.collapsed;
         let mut save = false;
@@ -323,7 +326,7 @@ impl Home {
             ui.columns(columns, |uis| {
                 for (column, exercise) in uis.iter_mut().zip(group.iter().copied()) {
                     let selected = self.queue.iter().any(|entry| entry.exercise == exercise);
-                    if library_card(column, exercise, selected) {
+                    if library_card(column, exercise, selected, self.reduced_motion) {
                         toggle_selection(&mut self.queue, exercise, self.global_duration);
                     }
                 }
@@ -368,13 +371,18 @@ impl Home {
         }
         let mut remove = None;
         let mut move_up = None;
+        let reduced_motion = self.reduced_motion;
         for (index, entry) in self.queue.iter_mut().enumerate() {
             ui.push_id(index, |ui| {
                 theme::panel().show(ui, |ui| {
                     ui.horizontal_wrapped(|ui| {
                         let (rect, response) =
                             ui.allocate_exact_size(egui::vec2(112.0, 72.0), egui::Sense::click());
-                        let light = preview_light(ui, response.hovered(), entry.preview_speed);
+                        let light = preview_light(
+                            ui,
+                            response.hovered() && !reduced_motion,
+                            entry.preview_speed,
+                        );
                         paint_cover(
                             &ui.painter_at(rect),
                             rect,
@@ -413,7 +421,8 @@ impl Home {
                             ui.label("Color de portada");
                             ui.color_edit_button_srgba(&mut entry.tint);
                         });
-                        ui.add(
+                        ui.add_enabled(
+                            !reduced_motion,
                             egui::Slider::new(&mut entry.preview_speed, 0.25..=2.0)
                                 .text("Velocidad de animación de portada"),
                         );
@@ -475,6 +484,12 @@ impl Home {
         if ui.button("Restablecer").clicked() {
             preferences.pointer_speed = DEFAULT_SPEED;
         }
+        ui.separator();
+        ui.heading("Accesibilidad");
+        ui.checkbox(&mut preferences.reduced_motion, "Reducir movimiento");
+        ui.label(theme::secondary(
+            "Desactiva la iluminación animada y el brillo móvil de las portadas.",
+        ));
         ui.separator();
         ui.heading("Actividad");
         ui.checkbox(&mut preferences.show_streak, "Mostrar racha en Inicio");
@@ -560,13 +575,16 @@ fn preview_light(ui: &Ui, hovered: bool, speed: f32) -> f32 {
     (ui.input(|input| input.time) as f32 * speed * 1.5).sin()
 }
 
-fn library_card(ui: &mut Ui, exercise: Exercise, selected: bool) -> bool {
+fn library_card(ui: &mut Ui, exercise: Exercise, selected: bool, reduced_motion: bool) -> bool {
     let width = ui.available_width().max(1.0);
     let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 190.0), egui::Sense::click());
     let painter = ui.painter_at(rect);
-    let hover = ui
-        .ctx()
-        .animate_bool(response.id.with("hover"), response.hovered());
+    let hover = if reduced_motion {
+        0.0
+    } else {
+        ui.ctx()
+            .animate_bool(response.id.with("hover"), response.hovered())
+    };
     painter.rect_filled(rect, theme::RADIUS, theme::SURFACE);
     let cover = egui::Rect::from_min_max(
         rect.min + egui::vec2(10.0, 10.0),
@@ -577,7 +595,7 @@ fn library_card(ui: &mut Ui, exercise: Exercise, selected: bool) -> bool {
         cover,
         exercise,
         theme::ACCENT,
-        preview_light(ui, response.hovered(), 1.0),
+        preview_light(ui, response.hovered() && !reduced_motion, 1.0),
     );
     if hover > 0.0 {
         let center = response.hover_pos().unwrap_or(rect.center());
@@ -619,6 +637,8 @@ fn library_card(ui: &mut Ui, exercise: Exercise, selected: bool) -> bool {
             1.0,
             if selected {
                 theme::ACCENT
+            } else if response.hovered() || response.has_focus() {
+                theme::MUTED
             } else {
                 theme::BORDER
             },
