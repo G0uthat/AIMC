@@ -2,6 +2,7 @@
 name = "aimc-updater"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 
 [dependencies]
 aimc-render = { path = "../render" }

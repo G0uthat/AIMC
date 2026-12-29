@@ -2,6 +2,7 @@
 name = "aimc-app"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 
 [dependencies]
 aimc-core = { path = "../core" }

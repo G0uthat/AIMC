@@ -2,6 +2,7 @@
 name = "aimc-render"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 
 [dependencies]
 egui.workspace = true

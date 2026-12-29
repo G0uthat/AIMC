@@ -19,7 +19,7 @@ cargo test --workspace --locked
 cargo build --workspace --release --locked --target x86_64-pc-windows-msvc
 ```
 
-Conservar Cargo.lock después de validar. Los workflows de CI y empaquetado exigen ese archivo. La compilación prevista produce aimc.exe y aimc-updater.exe.
+Conservar Cargo.lock después de validar. CI genera el lockfile si falta y guarda Cargo.lock y los fuentes formateados como artefacto temporal aimc-bootstrap; el workflow de empaquetado exige el lockfile confirmado en Git. La compilación prevista produce aimc.exe y aimc-updater.exe.
 
 ## Actualizaciones
 
@@ -29,4 +29,8 @@ Para publicar, actualizar la versión del workspace y Cargo.lock, validar, crear
 
 ## Limitaciones
 
-eframe es un envoltorio temporal de egui/wgpu. Pendientes: integración directa de winit/wgpu, fallback gráfico, logs, historial real, escenarios originales, ejercicios, IA, firma digital, instalación automática y rollback. No se distribuyen fuentes del sistema ni recursos de terceros sin autorización.
+eframe es un envoltorio temporal de egui/wgpu. Pendientes: integración directa de winit/wgpu, fallback gráfico, historial real, escenarios originales, ejercicios, IA, firma digital, instalación automática y rollback. No se distribuyen fuentes del sistema ni recursos de terceros sin autorización.
+
+## Diagnóstico de inicio
+
+La aplicación intenta registrar el arranque, cierre y errores de ventana en `%APPDATA%/AIMC/logs/startup.log`, con alternativa en la carpeta temporal si no se puede escribir en APPDATA. El error también se muestra en la consola. No se escriben los prompts ni preferencias en este registro. La recuperación gráfica automática y un diálogo de error independiente siguen pendientes de implementación y validación.

@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 
 use aimc_core::{streak::Streak, Preferences};
-use aimc_platform::Storage;
+use aimc_platform::{diagnostics::StartupLog, Storage};
 use aimc_render::{home::Home, theme};
 use eframe::egui;
 
@@ -65,10 +65,41 @@ fn main() -> eframe::Result<()> {
         println!("{}", env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
+    let mut log = match StartupLog::open_default() {
+        Ok(log) => Some(log),
+        Err(error) => {
+            eprintln!("No se pudo abrir el registro de inicio: {error}");
+            None
+        }
+    };
+    if let Some(log) = &mut log {
+        if let Err(error) = log.record(concat!("Inicio de AIMC ", env!("CARGO_PKG_VERSION"), " con wgpu")) {
+            eprintln!("No se pudo escribir el registro: {error}");
+        }
+    }
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,
         viewport: egui::ViewportBuilder::default().with_inner_size([1280.0, 720.0]).with_min_inner_size([640.0, 420.0]),
         ..Default::default()
     };
-    eframe::run_native("AIMC", options, Box::new(|cc| Ok(Box::new(App::new(&cc.egui_ctx)))))
+    let result = eframe::run_native("AIMC", options, Box::new(|cc| Ok(Box::new(App::new(&cc.egui_ctx)))));
+    match &result {
+        Ok(()) => {
+            if let Some(log) = &mut log {
+                if let Err(error) = log.record("Cierre normal") {
+                    eprintln!("No se pudo escribir el registro: {error}");
+                }
+            }
+        }
+        Err(error) => {
+            eprintln!("AIMC no pudo iniciar o mantener la ventana. Comprueba los controladores gráficos. Error: {error}");
+            if let Some(log) = &mut log {
+                if let Err(write_error) = log.record(&format!("Error de ventana o gráficos: {error}")) {
+                    eprintln!("No se pudo escribir el registro: {write_error}");
+                }
+                eprintln!("Registro: {}", log.path().display());
+            }
+        }
+    }
+    result
 }

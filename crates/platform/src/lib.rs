@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+pub mod diagnostics;
+
 use aimc_core::Preferences;
 use serde::{Deserialize, Serialize};
 use std::{
