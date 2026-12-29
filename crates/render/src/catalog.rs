@@ -117,7 +117,10 @@ pub fn thumbnail(ui: &mut Ui, exercise: Exercise, height: f32) {
             painter.circle_filled(point(0.72, 0.26), radius, ink);
         }
         Exercise::Mosaic | Exercise::Sequence => {
-            for (i, color) in [ink, theme::MUTED, theme::BORDER, ink].into_iter().enumerate() {
+            for (i, color) in [ink, theme::MUTED, theme::BORDER, ink]
+                .into_iter()
+                .enumerate()
+            {
                 let center = point(0.23 + i as f32 * 0.18, 0.5);
                 painter.rect_filled(
                     Rect::from_center_size(center, vec2(radius * 1.8, radius * 1.8)),
