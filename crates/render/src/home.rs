@@ -361,11 +361,7 @@ fn navigation_button(ui: &mut Ui, page: Page, active: bool, collapsed: bool) -> 
         rect.left() + 20.0
     };
     let center = egui::pos2(x, rect.center().y);
-    let color = if active {
-        theme::ACCENT
-    } else {
-        theme::MUTED
-    };
+    let color = if active { theme::ACCENT } else { theme::MUTED };
     draw_navigation_icon(ui.painter(), page, center, color);
     if active {
         ui.painter().line_segment(
