@@ -13,6 +13,7 @@ pub mod streak;
 pub struct Preferences {
     pub pointer_speed: f32,
     pub show_streak: bool,
+    pub reduced_motion: bool,
     pub encouragement_prompt: String,
 }
 
@@ -21,6 +22,7 @@ impl Default for Preferences {
         Self {
             pointer_speed: DEFAULT_SPEED,
             show_streak: true,
+            reduced_motion: false,
             encouragement_prompt: DEFAULT_PROMPT.into(),
         }
     }
