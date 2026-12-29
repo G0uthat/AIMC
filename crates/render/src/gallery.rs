@@ -60,7 +60,10 @@ impl Gallery {
         if self.texture.is_none() || previous != (self.exhibit, self.angle) {
             let triangles = geometry(self.exhibit);
             self.triangle_count = triangles.len();
-            let image = render(&triangles, f32::from(self.angle) * std::f32::consts::FRAC_PI_4);
+            let image = render(
+                &triangles,
+                f32::from(self.angle) * std::f32::consts::FRAC_PI_4,
+            );
             if let Some(texture) = &mut self.texture {
                 texture.set(image, TextureOptions::LINEAR);
             } else {
