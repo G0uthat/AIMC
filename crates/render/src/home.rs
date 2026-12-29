@@ -492,7 +492,9 @@ impl Home {
             }
         });
         let [width, height] = preferences.gallery_quality.size();
-        ui.label(theme::secondary(&format!("Resolución del visor: {width} × {height}")));
+        ui.label(theme::secondary(&format!(
+            "Resolución del visor: {width} × {height}"
+        )));
         ui.separator();
         ui.heading("Accesibilidad");
         ui.checkbox(&mut preferences.reduced_motion, "Reducir movimiento");
