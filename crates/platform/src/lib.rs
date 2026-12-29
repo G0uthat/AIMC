@@ -25,7 +25,7 @@ pub enum StorageError {
     FutureVersion(i64),
 }
 
-const CONFIG_VERSION: u32 = 2;
+const CONFIG_VERSION: u32 = 3;
 
 fn reject_future_version(bytes: &[u8]) -> Result<(), StorageError> {
     let version = std::str::from_utf8(bytes)
@@ -46,6 +46,8 @@ struct Config {
     pointer_speed: f32,
     #[serde(default = "default_show_streak")]
     show_streak: bool,
+    #[serde(default)]
+    reduced_motion: bool,
     #[serde(default = "default_prompt")]
     encouragement_prompt: String,
 }
@@ -97,9 +99,10 @@ impl Storage {
             let preferences = Preferences {
                 pointer_speed: config.pointer_speed,
                 show_streak: config.show_streak,
+                reduced_motion: config.reduced_motion,
                 encouragement_prompt: config.encouragement_prompt,
             };
-            if (config.version == 1 || config.version == CONFIG_VERSION) && preferences.is_valid() {
+            if (1..=CONFIG_VERSION).contains(&config.version) && preferences.is_valid() {
                 return Ok(Loaded {
                     preferences,
                     notice: None,
@@ -139,6 +142,7 @@ impl Storage {
             version: CONFIG_VERSION,
             pointer_speed: preferences.pointer_speed,
             show_streak: preferences.show_streak,
+            reduced_motion: preferences.reduced_motion,
             encouragement_prompt: preferences.encouragement_prompt.clone(),
         };
         let data = toml::to_string_pretty(&config)?;
@@ -166,6 +170,7 @@ mod tests {
         let preferences = Preferences {
             pointer_speed: 1.25,
             show_streak: false,
+            reduced_motion: true,
             encouragement_prompt: "Un mensaje breve".into(),
         };
         storage.save(&preferences)?;
@@ -189,6 +194,21 @@ mod tests {
                 ..Preferences::default()
             }
         );
+        assert!(loaded.notice.is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn version_two_loads_with_motion_default() -> Result<(), StorageError> {
+        let dir = tempfile::tempdir()?;
+        let storage = Storage::new(dir.path().to_path_buf())?;
+        fs::write(
+            storage.root().join("config.toml"),
+            "version = 2\npointer_speed = 1.25\nshow_streak = false\n",
+        )?;
+        let loaded = storage.load()?;
+        assert!(!loaded.preferences.reduced_motion);
+        assert!(!loaded.preferences.show_streak);
         assert!(loaded.notice.is_none());
         Ok(())
     }
