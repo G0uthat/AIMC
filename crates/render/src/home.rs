@@ -1,12 +1,49 @@
 use crate::{
-    catalog::{thumbnail, Category, Exercise},
+    catalog::{paint_cover, thumbnail, Category, Exercise},
     theme,
 };
 use aimc_core::{
     streak::Streak, Preferences, DEFAULT_PROMPT, DEFAULT_SPEED, MAX_PROMPT_CHARS, MAX_SPEED,
     MIN_SPEED,
 };
-use egui::{Align, Context, Layout, Margin, RichText, Ui, Vec2};
+use egui::{Align, Color32, Context, Layout, Margin, RichText, Ui, Vec2};
+
+const DEFAULT_DURATION: u32 = 40;
+
+#[derive(Clone)]
+struct QueueEntry {
+    exercise: Exercise,
+    seconds: u32,
+    tint: Color32,
+    preview_speed: f32,
+    media_ref: String,
+    expanded: bool,
+}
+
+impl QueueEntry {
+    fn new(exercise: Exercise, seconds: u32) -> Self {
+        Self {
+            exercise,
+            seconds,
+            tint: theme::ACCENT,
+            preview_speed: 1.0,
+            media_ref: String::new(),
+            expanded: false,
+        }
+    }
+}
+
+fn toggle_selection(queue: &mut Vec<QueueEntry>, exercise: Exercise, seconds: u32) {
+    if let Some(index) = queue.iter().position(|entry| entry.exercise == exercise) {
+        queue.remove(index);
+    } else {
+        queue.push(QueueEntry::new(exercise, seconds));
+    }
+}
+
+fn total_seconds(queue: &[QueueEntry]) -> u32 {
+    queue.iter().map(|entry| entry.seconds).sum()
+}
 
 #[derive(Default, Clone, Copy, PartialEq, Eq)]
 enum Page {
@@ -15,6 +52,7 @@ enum Page {
     Exercises,
     History,
     Settings,
+    Queue,
 }
 
 impl Page {
@@ -24,6 +62,7 @@ impl Page {
             Self::Exercises => "Ejercicios",
             Self::History => "Historial",
             Self::Settings => "Ajustes",
+            Self::Queue => "Selección",
         }
     }
 }
@@ -31,10 +70,10 @@ impl Page {
 pub struct Home {
     collapsed: bool,
     page: Page,
-    selected: Option<Exercise>,
+    queue: Vec<QueueEntry>,
     category: Option<Category>,
     query: String,
-    duration: u32,
+    global_duration: u32,
 }
 
 impl Default for Home {
@@ -42,10 +81,10 @@ impl Default for Home {
         Self {
             collapsed: false,
             page: Page::Home,
-            selected: None,
+            queue: Vec::new(),
             category: None,
             query: String::new(),
-            duration: 60,
+            global_duration: DEFAULT_DURATION,
         }
     }
 }
@@ -122,6 +161,7 @@ impl Home {
                             Page::Exercises => self.library(ui),
                             Page::History => self.history(ui),
                             Page::Settings => save = Self::settings(ui, preferences),
+                            Page::Queue => self.queue_page(ui),
                         }
                     });
             });
@@ -131,17 +171,20 @@ impl Home {
     fn bottom(&mut self, ui: &mut Ui) {
         ui.horizontal_centered(|ui| {
             ui.vertical(|ui| {
-                ui.label(theme::secondary("Ejercicio seleccionado"));
-                ui.label(self.selected.map_or("Ninguno", Exercise::name));
+                ui.label(theme::secondary("Ejercicios seleccionados"));
+                ui.label(format!(
+                    "{} · {} s",
+                    self.queue.len(),
+                    total_seconds(&self.queue)
+                ));
             });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if self.selected.is_some() {
-                    ui.add_enabled(false, theme::primary("Jugar"))
-                        .on_disabled_hover_text("El catálogo es una vista previa.");
-                    ui.selectable_value(&mut self.duration, 60, "60 s");
-                    ui.selectable_value(&mut self.duration, 30, "30 s");
-                } else if ui.add(theme::primary("Explorar")).clicked() {
-                    self.page = Page::Exercises;
+                if self.queue.is_empty() {
+                    if ui.add(theme::primary("Explorar")).clicked() {
+                        self.page = Page::Exercises;
+                    }
+                } else if ui.add(theme::primary("Revisar selección")).clicked() {
+                    self.page = Page::Queue;
                 }
             });
         });
@@ -152,7 +195,10 @@ impl Home {
         ui.label(theme::secondary("Tu espacio de coordinación visual"));
         ui.add_space(8.0);
         theme::panel().show(ui, |ui| {
-            let exercise = self.selected.unwrap_or(Exercise::Gridshot);
+            let exercise = self
+                .queue
+                .first()
+                .map_or(Exercise::Gridshot, |entry| entry.exercise);
             if ui.available_width() > 520.0 {
                 ui.columns(2, |columns| {
                     self.hero_text(&mut columns[0], exercise);
@@ -223,7 +269,7 @@ impl Home {
 
     fn library(&mut self, ui: &mut Ui) {
         ui.label(RichText::new("Ejercicios").size(32.0).strong());
-        ui.label(theme::secondary("Biblioteca de vistas previas"));
+        ui.label(theme::secondary("Haz clic en las tarjetas para añadirlas o quitarlas."));
         ui.add(
             egui::TextEdit::singleline(&mut self.query)
                 .hint_text("Buscar por nombre o categoría")
@@ -265,22 +311,113 @@ impl Home {
         for group in exercises.chunks(columns) {
             ui.columns(columns, |uis| {
                 for (column, exercise) in uis.iter_mut().zip(group.iter().copied()) {
-                    theme::panel().show(column, |ui| {
-                        thumbnail(ui, exercise, 100.0);
-                        ui.label(RichText::new(exercise.name()).strong().size(18.0));
-                        ui.label(theme::secondary(exercise.category().label()));
-                        ui.label(theme::secondary("Mejor marca: sin datos"));
-                        if ui
-                            .selectable_label(self.selected == Some(exercise), "Seleccionar")
-                            .clicked()
-                        {
-                            self.selected = Some(exercise);
-                        }
-                    });
+                    let selected = self.queue.iter().any(|entry| entry.exercise == exercise);
+                    if library_card(column, exercise, selected) {
+                        toggle_selection(&mut self.queue, exercise, self.global_duration);
+                    }
                 }
             });
             ui.add_space(8.0);
         }
+    }
+
+    fn queue_page(&mut self, ui: &mut Ui) {
+        ui.label(RichText::new("Ejercicios seleccionados").size(32.0).strong());
+        ui.label(theme::secondary(&format!(
+            "{} elementos · {} s en total",
+            self.queue.len(),
+            total_seconds(&self.queue)
+        )));
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Volver a la biblioteca").clicked() {
+                self.page = Page::Exercises;
+            }
+            ui.label("Duración general");
+            ui.add(egui::DragValue::new(&mut self.global_duration).range(1..=600).suffix(" s"));
+            if ui.button("Aplicar a todos").clicked() {
+                for entry in &mut self.queue {
+                    entry.seconds = self.global_duration;
+                }
+            }
+            if ui.button("Vaciar").clicked() {
+                self.queue.clear();
+            }
+        });
+        if self.queue.is_empty() {
+            ui.label(theme::secondary("Todavía no has seleccionado nada."));
+            return;
+        }
+        let mut remove = None;
+        let mut move_up = None;
+        for (index, entry) in self.queue.iter_mut().enumerate() {
+            ui.push_id(index, |ui| {
+                theme::panel().show(ui, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        let (rect, response) = ui.allocate_exact_size(
+                            egui::vec2(112.0, 72.0),
+                            egui::Sense::click(),
+                        );
+                        let light = preview_light(ui, response.hovered(), entry.preview_speed);
+                        paint_cover(
+                            &ui.painter_at(rect),
+                            rect,
+                            entry.exercise,
+                            entry.tint,
+                            light,
+                        );
+                        if response.on_hover_text("Ajustar vista previa").clicked() {
+                            entry.expanded = !entry.expanded;
+                        }
+                        ui.vertical(|ui| {
+                            ui.label(RichText::new(entry.exercise.name()).strong());
+                            ui.label(theme::secondary(&format!("{} segundos", entry.seconds)));
+                            ui.horizontal_wrapped(|ui| {
+                                if ui.button("Ajustar").clicked() {
+                                    entry.expanded = !entry.expanded;
+                                }
+                                if index > 0 && ui.button("Subir").clicked() {
+                                    move_up = Some(index);
+                                }
+                                if ui.button("Quitar").clicked() {
+                                    remove = Some(index);
+                                }
+                            });
+                        });
+                    });
+                    if entry.expanded {
+                        ui.separator();
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label("Duración");
+                            ui.add(egui::DragValue::new(&mut entry.seconds).range(1..=600).suffix(" s"));
+                            ui.label("Color de portada");
+                            ui.color_edit_button_srgba(&mut entry.tint);
+                        });
+                        ui.add(
+                            egui::Slider::new(&mut entry.preview_speed, 0.25..=2.0)
+                                .text("Velocidad de animación de portada"),
+                        );
+                        ui.label(theme::secondary("Referencia multimedia opcional"));
+                        ui.add(
+                            egui::TextEdit::singleline(&mut entry.media_ref)
+                                .hint_text("Archivo o enlace de vista previa")
+                                .char_limit(1024)
+                                .desired_width(320.0),
+                        );
+                        ui.label(theme::secondary(
+                            "Solo se conserva durante esta ejecución. No se descarga ni reproduce.",
+                        ));
+                    }
+                });
+            });
+            ui.add_space(8.0);
+        }
+        if let Some(index) = remove {
+            self.queue.remove(index);
+        } else if let Some(index) = move_up {
+            self.queue.swap(index, index - 1);
+        }
+        ui.add_enabled(false, theme::primary("Iniciar sesión"))
+            .on_disabled_hover_text("La reproducción de sesiones aún no está disponible.");
     }
 
     fn history(&mut self, ui: &mut Ui) {
@@ -314,57 +451,68 @@ impl Home {
         ui.heading("Actividad");
         ui.checkbox(&mut preferences.show_streak, "Mostrar racha en Inicio");
         ui.separator();
-        ui.heading("Preferencias de ánimo");
-        ui.label(theme::secondary(
-            "Prompt local. No incluyas datos privados.",
-        ));
-        ui.add(
-            egui::TextEdit::multiline(&mut preferences.encouragement_prompt)
-                .desired_rows(3)
-                .desired_width(f32::INFINITY)
-                .char_limit(MAX_PROMPT_CHARS),
-        );
-        ui.label(theme::secondary(&format!(
-            "{} / {} caracteres",
-            preferences.encouragement_prompt.chars().count(),
-            MAX_PROMPT_CHARS
-        )));
-        if ui.button("Restablecer prompt").clicked() {
-            preferences.encouragement_prompt = DEFAULT_PROMPT.into();
-        }
-        ui.label(theme::secondary(
-            "La conexión con IA todavía no está habilitada.",
-        ));
+        egui::CollapsingHeader::new("Preferencias de ánimo · API")
+            .default_open(false)
+            .show(ui, |ui| {
+                ui.label(theme::secondary(
+                    "Prompt local. No incluyas datos privados.",
+                ));
+                ui.add(
+                    egui::TextEdit::multiline(&mut preferences.encouragement_prompt)
+                        .desired_rows(3)
+                        .desired_width(f32::INFINITY)
+                        .char_limit(MAX_PROMPT_CHARS),
+                );
+                ui.label(theme::secondary(&format!(
+                    "{} / {} caracteres",
+                    preferences.encouragement_prompt.chars().count(),
+                    MAX_PROMPT_CHARS
+                )));
+                if ui.button("Restablecer prompt").clicked() {
+                    preferences.encouragement_prompt = DEFAULT_PROMPT.into();
+                }
+                ui.label(theme::secondary(
+                    "Previsto: mensaje opcional y breve al finalizar una actividad.",
+                ));
+                ui.label(theme::secondary(
+                    "La conexión con IA todavía no está habilitada.",
+                ));
+            });
         ui.add_space(16.0);
         ui.add(theme::primary("Guardar preferencias")).clicked()
     }
 }
 
 fn navigation_button(ui: &mut Ui, page: Page, active: bool, collapsed: bool) -> bool {
-    let label = if collapsed { "" } else { page.label() };
-    let button = egui::Button::new(RichText::new(label).color(if active {
-        theme::ACCENT
-    } else {
-        theme::TEXT
-    }))
-    .fill(if active {
+    let (rect, response) = ui.allocate_exact_size(
+        egui::vec2(ui.available_width().max(1.0), 40.0),
+        egui::Sense::click(),
+    );
+    let painter = ui.painter_at(rect);
+    let fill = if active || response.hovered() {
         theme::ELEVATED
     } else {
         theme::SURFACE
-    })
-    .min_size(Vec2::new(ui.available_width(), 40.0));
-    let response = ui.add(button).on_hover_text(page.label());
-    let rect = response.rect;
+    };
+    painter.rect_filled(rect, theme::RADIUS, fill);
     let x = if collapsed {
         rect.center().x
     } else {
         rect.left() + 20.0
     };
-    let center = egui::pos2(x, rect.center().y);
     let color = if active { theme::ACCENT } else { theme::MUTED };
-    draw_navigation_icon(ui.painter(), page, center, color);
+    draw_navigation_icon(&painter, page, egui::pos2(x, rect.center().y), color);
+    if !collapsed {
+        painter.text(
+            egui::pos2(rect.left() + 38.0, rect.center().y),
+            egui::Align2::LEFT_CENTER,
+            page.label(),
+            egui::FontId::proportional(14.0),
+            if active { theme::ACCENT } else { theme::TEXT },
+        );
+    }
     if active {
-        ui.painter().line_segment(
+        painter.line_segment(
             [
                 egui::pos2(rect.left() + 3.0, rect.top() + 8.0),
                 egui::pos2(rect.left() + 3.0, rect.bottom() - 8.0),
@@ -372,7 +520,79 @@ fn navigation_button(ui: &mut Ui, page: Page, active: bool, collapsed: bool) -> 
             egui::Stroke::new(2.0, theme::ACCENT),
         );
     }
-    response.clicked()
+    response.on_hover_text(page.label()).clicked()
+}
+
+fn preview_light(ui: &Ui, hovered: bool, speed: f32) -> f32 {
+    if !hovered {
+        return 0.0;
+    }
+    ui.ctx().request_repaint_after(std::time::Duration::from_millis(32));
+    (ui.input(|input| input.time) as f32 * speed * 1.5).sin()
+}
+
+fn library_card(ui: &mut Ui, exercise: Exercise, selected: bool) -> bool {
+    let width = ui.available_width().max(1.0);
+    let (rect, response) = ui.allocate_exact_size(
+        egui::vec2(width, 190.0),
+        egui::Sense::click(),
+    );
+    let painter = ui.painter_at(rect);
+    let hover = ui.ctx().animate_bool(response.id.with("hover"), response.hovered());
+    painter.rect_filled(rect, theme::RADIUS, theme::SURFACE);
+    if hover > 0.0 {
+        let center = response.hover_pos().unwrap_or(rect.center());
+        for i in (1..=8).rev() {
+            let radius = i as f32 * 12.0;
+            painter.circle_filled(
+                center,
+                radius,
+                Color32::from_rgba_unmultiplied(47, 191, 113, (3.0 * hover) as u8),
+            );
+        }
+    }
+    let cover = egui::Rect::from_min_max(
+        rect.min + egui::vec2(10.0, 10.0),
+        egui::pos2(rect.right() - 10.0, rect.top() + 114.0),
+    );
+    paint_cover(
+        &ui.painter_at(cover),
+        cover,
+        exercise,
+        theme::ACCENT,
+        preview_light(ui, response.hovered(), 1.0),
+    );
+    let left = rect.left() + 12.0;
+    painter.text(
+        egui::pos2(left, rect.top() + 125.0),
+        egui::Align2::LEFT_TOP,
+        exercise.name(),
+        egui::FontId::proportional(18.0),
+        theme::TEXT,
+    );
+    painter.text(
+        egui::pos2(left, rect.top() + 151.0),
+        egui::Align2::LEFT_TOP,
+        exercise.category().label(),
+        egui::FontId::proportional(13.0),
+        theme::MUTED,
+    );
+    if selected {
+        let bar = egui::Rect::from_min_max(
+            egui::pos2(rect.left() + 8.0, rect.bottom() - 4.0),
+            egui::pos2(rect.right() - 8.0, rect.bottom() - 2.0),
+        );
+        painter.rect_filled(bar, 1, theme::ACCENT);
+    }
+    painter.rect_stroke(
+        rect,
+        theme::RADIUS,
+        egui::Stroke::new(1.0, if selected { theme::ACCENT } else { theme::BORDER }),
+        egui::StrokeKind::Inside,
+    );
+    response
+        .on_hover_text(if selected { "Quitar de la selección" } else { "Añadir a la selección" })
+        .clicked()
 }
 
 fn draw_navigation_icon(
@@ -409,11 +629,31 @@ fn draw_navigation_icon(
             line((0.0, 0.0), (0.0, -4.0));
             line((0.0, 0.0), (3.0, 2.0));
         }
-        Page::Settings => {
+        Page::Queue | Page::Settings => {
             for (y, x) in [(-5.0, -3.0), (0.0, 3.0), (5.0, -1.0)] {
                 line((-8.0, y), (8.0, y));
                 painter.circle_filled(point(x, y), 2.5, color);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn selection_is_ordered_and_has_no_duplicates() {
+        let mut queue = Vec::new();
+        toggle_selection(&mut queue, Exercise::Mosaic, DEFAULT_DURATION);
+        toggle_selection(&mut queue, Exercise::Orbit, DEFAULT_DURATION);
+        assert_eq!(queue.len(), 2);
+        assert_eq!(queue[0].exercise, Exercise::Mosaic);
+        assert_eq!(total_seconds(&queue), 80);
+        queue[0].seconds = 15;
+        assert_eq!(total_seconds(&queue), 55);
+        toggle_selection(&mut queue, Exercise::Mosaic, DEFAULT_DURATION);
+        assert_eq!(queue.len(), 1);
+        assert_eq!(queue[0].exercise, Exercise::Orbit);
     }
 }
