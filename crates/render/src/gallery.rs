@@ -3,6 +3,7 @@ use aimc_core::GalleryQuality as Quality;
 use egui::{Color32, ColorImage, TextureHandle, TextureOptions, Ui};
 
 mod art;
+mod preview;
 
 type Point = [f32; 3];
 
@@ -39,10 +40,20 @@ pub struct Gallery {
     quality: Quality,
     texture: Option<TextureHandle>,
     triangle_count: usize,
+    preview: preview::Preview,
 }
 
 impl Gallery {
-    pub fn show(&mut self, ui: &mut Ui, quality_preference: &mut Quality) -> bool {
+    pub fn pause_preview(&mut self) {
+        self.preview.pause();
+    }
+
+    pub fn show(
+        &mut self,
+        ui: &mut Ui,
+        quality_preference: &mut Quality,
+        reduced_motion: bool,
+    ) -> bool {
         ui.heading("Galería 3D");
         ui.label(theme::secondary(
             "Visor de esculturas y arquitectura original, sin interacción de juego.",
@@ -111,6 +122,7 @@ impl Gallery {
             "{} triángulos · {} × {} · imagen en caché",
             self.triangle_count, pixel_width, pixel_height
         )));
+        self.preview.show(ui, reduced_motion);
         preference_changed
     }
 }
